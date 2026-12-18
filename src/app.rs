@@ -59,7 +59,6 @@ pub enum Ev {
     Scriptlets(String),
     Shot(Option<Vec<u8>>, String, String), // PNG of the visible page, url, title
     ShotOpen, // floating screenshot thumbnail clicked
-    GeoAsk(u64, String), // a site asked for the location: prompt id, origin
     Update(Value), // updater state change from its thread (merged into self.update)
     RulesReady,
     Toast(String),
@@ -160,7 +159,11 @@ pub struct App {
     update: Value, // {status, version, notes, progress, error} as the UI expects, plus the signed file entry
     update_next: f64, // next automatic update check
     shot: Option<(WebView, PathBuf, f64, bool)>,
-    geo_asks: std::collections::HashMap<u64, String>, // location prompts waiting for an answer: id -> origin // macOS-style floating thumbnail, its file, when to move on, sliding out
+    // location: prompts waiting for an answer (prompt id -> origin, asks as (tab id, request id, watch)),
+    // asks being served (tab, request, watch, timestamp of the last fix sent) and the CoreLocation manager while any is
+    geo_asks: std::collections::HashMap<u64, (String, Vec<(u64, u64, bool)>)>,
+    geo_wait: Vec<(u64, u64, bool, f64)>,
+    geo_mgr: Option<objc2::rc::Retained<objc2_core_location::CLLocationManager>>,
 }
 
 fn now() -> f64 {
@@ -168,6 +171,9 @@ fn now() -> f64 {
 }
 fn uid(prefix: &str) -> String {
     format!("{prefix}{:x}{:04x}", now() as u64, rand::random::<u16>())
+}
+fn geo_denied() -> Value {
+    json!({ "code": 1, "message": "User denied Geolocation" })
 }
 fn host_of(url: &str) -> String {
     url::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.trim_matches(['[', ']']).to_string())).unwrap_or_default()
@@ -313,6 +319,8 @@ impl App {
             rules: Default::default(),
             shot: None,
             geo_asks: Default::default(),
+            geo_wait: Vec::new(),
+            geo_mgr: None,
             update: json!({ "status": "idle" }),
             update_next: now() + 15_000.0,
             scriptlets: std::fs::read_to_string(store::data_dir().join("adblock-scriptlets.js")).ok(), // cached: tabs restored at launch get them too
@@ -383,9 +391,6 @@ impl App {
     }
 
     pub fn start(&mut self) {
-        // before any tab exists: WebKit reads which delegate methods exist when a web view is created
-        #[cfg(target_os = "macos")]
-        geo::install(self.proxy.clone(), &self.ui);
         self.window.set_focus();
         self.layout();
         let id = self.st["activeProfile"].as_str().unwrap_or("").to_string();
@@ -944,6 +949,7 @@ impl App {
             self.update_next = t + 6.0 * 3_600_000.0;
             self.update_check(false); // quiet: only says something when there is a new version
         }
+        self.geo_poll();
         if let Some(s) = self.shot.as_mut().filter(|s| t > s.2) {
             if s.3 {
                 self.shot = None;
@@ -1084,15 +1090,6 @@ impl App {
                     }
                 }
             }
-            Ev::GeoAsk(id, origin) => match self.st["sitePerms"][&origin]["geolocation"].as_str() {
-                #[cfg(target_os = "macos")]
-                Some(v @ ("allow" | "block")) => geo::answer(id, v == "allow"),
-                _ => {
-                    let host = host_of(&origin);
-                    self.geo_asks.insert(id, origin);
-                    self.emit("perm-request", json!({ "id": id, "host": host, "kinds": ["geolocation"] }));
-                }
-            },
             Ev::ShotOpen => if let Some((_, path, _, _)) = self.shot.take() { let _ = std::process::Command::new("open").arg(path).spawn(); },
             Ev::Scriptlets(js) => self.scriptlets = Some(js), // tabs opened from now on get them
             Ev::Toast(t) => self.toast(&t),
@@ -1248,6 +1245,27 @@ impl App {
                     self.emit("find-result", json!({ "active": m["active"], "matches": m["matches"] }));
                 }
             }
+            Some("geo") => if let Some(req) = m["id"].as_u64() {
+                let (tab, watch) = (self.tabs[i].id, m["watch"] == true);
+                let origin = url::Url::parse(uri).map(|u| u.origin().ascii_serialization()).unwrap_or_default();
+                match self.st["sitePerms"][&origin]["geolocation"].as_str() {
+                    Some("allow") => self.geo_start(tab, req, watch),
+                    Some("block") => self.geo_reply(tab, req, &geo_denied()),
+                    // one prompt per site, however many asks come in while it is open
+                    _ => match self.geo_asks.values_mut().find(|(o, _)| *o == origin) {
+                        Some((_, asks)) => asks.push((tab, req, watch)),
+                        None => {
+                            let id = self.geo_asks.keys().max().map_or(1, |k| k + 1);
+                            self.geo_asks.insert(id, (origin, vec![(tab, req, watch)]));
+                            self.emit("perm-request", json!({ "id": id, "host": tab_host, "kinds": ["geolocation"] }));
+                        }
+                    },
+                }
+            },
+            Some("geoStop") => {
+                let tab = self.tabs[i].id;
+                self.geo_wait.retain(|w| w.0 != tab || m["id"].as_u64().is_some_and(|id| id != w.1));
+            }
             Some("pw") => {
                 let r = self.pw_page(i, uri, m["type"].as_str().unwrap_or(""), &m["arg"]);
                 if let Some(v) = &self.tabs[i].view {
@@ -1255,6 +1273,53 @@ impl App {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn geo_reply(&self, tab: u64, req: u64, r: &Value) {
+        if let Some(v) = self.idx(tab).and_then(|i| self.tabs[i].view.as_ref()) {
+            let _ = v.evaluate_script(&format!("window.__almacGeo && __almacGeo({req},{r})"));
+        }
+    }
+
+    // WKWebView on macOS has no position source (only Safari gets one), so the location comes from CoreLocation
+    fn geo_start(&mut self, tab: u64, req: u64, watch: bool) {
+        use objc2_core_location::CLLocationManager;
+        self.geo_reply(tab, req, &json!({ "wait": true })); // allowed: the page's timeout starts now
+        self.geo_wait.push((tab, req, watch, 0.0));
+        if self.geo_mgr.is_none() {
+            let m = unsafe { CLLocationManager::new() };
+            unsafe { m.requestWhenInUseAuthorization(); m.startUpdatingLocation() }; // macOS asks the user the first time
+            self.geo_mgr = Some(m);
+        }
+        self.geo_poll();
+    }
+
+    // runs every second while a page waits for a location: sends each new fix, or the reason there is none
+    fn geo_poll(&mut self) {
+        use objc2_core_location::{CLAuthorizationStatus, CLLocationManager};
+        let Some(m) = &self.geo_mgr else { return };
+        let status = unsafe { m.authorizationStatus() };
+        let off = !unsafe { CLLocationManager::locationServicesEnabled_class() } || status == CLAuthorizationStatus::Denied || status == CLAuthorizationStatus::Restricted;
+        let r = if off {
+            json!({ "code": 1, "message": "Location Services is off for Almac Browruster (System Settings › Privacy & Security › Location Services)" })
+        } else if let Some(l) = unsafe { m.location() } {
+            let (c, vacc) = unsafe { (l.coordinate(), l.verticalAccuracy()) };
+            json!({ "timestamp": unsafe { l.timestamp().timeIntervalSince1970() } * 1000.0, "coords": {
+                "latitude": c.latitude, "longitude": c.longitude, "accuracy": unsafe { l.horizontalAccuracy() },
+                "altitude": (vacc > 0.0).then(|| unsafe { l.altitude() }), "altitudeAccuracy": (vacc > 0.0).then_some(vacc),
+                "heading": null, "speed": null } })
+        } else {
+            return; // no fix yet
+        };
+        let ts = r["timestamp"].as_f64().unwrap_or(-1.0);
+        for w in std::mem::take(&mut self.geo_wait) {
+            if self.idx(w.0).is_none() { continue } // tab closed
+            if w.3 != ts { self.geo_reply(w.0, w.1, &r) }
+            if w.2 && !off { self.geo_wait.push((w.0, w.1, w.2, ts)) }
+        }
+        if self.geo_wait.is_empty() {
+            if let Some(m) = self.geo_mgr.take() { unsafe { m.stopUpdatingLocation() } }
         }
     }
 
@@ -1944,16 +2009,16 @@ impl App {
                 self.mark();
             }
             "boostZap" => self.toast("Zap is not available in this version yet. Add a CSS rule in Boost This Site (⌘⌥K)"),
-            // only location asks go through our prompt (geo below); WebKit handles camera/mic and sign-in itself
-            "permAnswer" => if let Some(id) = arg["id"].as_u64() {
+            // only location asks go through our prompt; WebKit handles camera/mic and sign-in itself
+            "permAnswer" => if let Some((origin, asks)) = arg["id"].as_u64().and_then(|id| self.geo_asks.remove(&id)) {
                 let allow = arg["allow"] == true;
-                if let (true, Some(origin)) = (arg["remember"] == true, self.geo_asks.remove(&id)) {
+                if arg["remember"] == true {
                     self.st["sitePerms"][&origin]["geolocation"] = json!(if allow { "allow" } else { "block" });
                     self.mark();
                 }
-                self.geo_asks.remove(&id);
-                #[cfg(target_os = "macos")]
-                geo::answer(id, allow);
+                for (tab, req, watch) in asks {
+                    if allow { self.geo_start(tab, req, watch) } else { self.geo_reply(tab, req, &geo_denied()) }
+                }
             },
             "sitePerm" | "authAnswer" => {}
             "clearCache" | "clearCookies" | "clearAll" => {
@@ -2585,51 +2650,6 @@ fn copy_png(png: &[u8]) -> bool {
 }
 #[cfg(not(target_os = "macos"))]
 fn copy_png(_: &[u8]) -> bool { false }
-
-// Location: wry answers WebKit's camera/mic asks but not the (private) geolocation one, so WebKit denied every site.
-// We add that delegate method to wry's UI delegate class; the decision comes back through the site-permission prompt.
-#[cfg(target_os = "macos")]
-mod geo {
-    use super::{Ev, EventLoopProxy};
-    use block2::{Block, RcBlock};
-    use objc2::runtime::{AnyClass, AnyObject, Bool, Sel};
-    use std::cell::RefCell;
-    use std::collections::HashMap;
-    use std::sync::Mutex;
-
-    static PROXY: Mutex<Option<EventLoopProxy<Ev>>> = Mutex::new(None);
-    thread_local! { static PENDING: RefCell<(u64, HashMap<u64, RcBlock<dyn Fn(Bool)>>)> = Default::default(); }
-
-    // -[WKUIDelegatePrivate _webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:] (macOS 12+)
-    unsafe extern "C-unwind" fn ask(_this: &AnyObject, _sel: Sel, _wv: &AnyObject, origin: &objc2_web_kit::WKSecurityOrigin, _frame: &AnyObject, decide: &Block<dyn Fn(Bool)>) {
-        let (proto, host, port) = unsafe { (origin.protocol().to_string(), origin.host().to_string(), origin.port()) };
-        let origin = if port > 0 { format!("{proto}://{host}:{port}") } else { format!("{proto}://{host}") };
-        let id = PENDING.with(|p| { let mut p = p.borrow_mut(); p.0 += 1; let id = p.0; p.1.insert(id, decide.copy()); id });
-        match PROXY.lock().unwrap().as_ref() {
-            Some(proxy) => { let _ = proxy.send_event(Ev::GeoAsk(id, origin)); }
-            None => answer(id, false),
-        }
-    }
-
-    pub fn install(proxy: EventLoopProxy<Ev>, any_view: &wry::WebView) {
-        use wry::WebViewExtMacOS;
-        *PROXY.lock().unwrap() = Some(proxy);
-        // the class of wry's delegate object (all wry web views share it)
-        let delegate: *mut AnyObject = unsafe { objc2::msg_send![&*any_view.webview(), UIDelegate] };
-        let Some(delegate) = (unsafe { delegate.as_ref() }) else { return eprintln!("location: web view has no UI delegate") };
-        let cls = delegate.class();
-        let sel = objc2::sel!(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:);
-        // v@:@@@@? = void (self, _cmd, webView, origin, frame, block)
-        let imp: objc2::runtime::Imp = unsafe { std::mem::transmute(ask as unsafe extern "C-unwind" fn(_, _, _, _, _, _)) };
-        unsafe { objc2::ffi::class_addMethod(cls as *const AnyClass as *mut AnyClass, sel, imp, c"v@:@@@@?".as_ptr()) };
-    }
-
-    pub fn answer(id: u64, allow: bool) {
-        if let Some(decide) = PENDING.with(|p| p.borrow_mut().1.remove(&id)) {
-            decide.call((Bool::new(allow),));
-        }
-    }
-}
 
 /// Moves a child view sideways with Core Animation (CSS animations stall in a brand-new WKWebView).
 #[cfg(target_os = "macos")]

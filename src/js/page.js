@@ -19,6 +19,36 @@
   const badge = n => { post({ k: 'badge', n }); return Promise.resolve() }
   navigator.setAppBadge = n => badge(n === undefined ? -1 : Math.max(0, Math.floor(Number(n)) || 0))
   navigator.clearAppBadge = () => badge(0)
+  // location: WKWebView on macOS has no position source, so Almac answers from macOS Location Services
+  // after the site is allowed (Rust asks the user and keeps the choice in sitePerms)
+  const geo = navigator.geolocation
+  if (geo) {
+    let seq = 0
+    const waiting = new Map() // id -> { ok, err, watch, timeout, timer }
+    const fail = (w, code, message) => { try { w.err?.({ code, message, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }) } catch (e) { setTimeout(() => { throw e }) } }
+    Object.defineProperty(window, '__almacGeo', { value: (id, r) => {
+      const w = waiting.get(id)
+      if (!w) return
+      if (r.wait) { // allowed; spec: the timeout does not count the time the prompt was open
+        if (!w.watch && w.timeout >= 0 && w.timeout < Infinity) w.timer = setTimeout(() => { waiting.delete(id); post({ k: 'geoStop', id }); fail(w, 3, 'Timeout expired') }, w.timeout)
+        return
+      }
+      if (!w.watch || r.code) { waiting.delete(id); clearTimeout(w.timer) }
+      if (r.code) fail(w, r.code, r.message)
+      else try { w.ok({ coords: r.coords, timestamp: r.timestamp }) } catch (e) { setTimeout(() => { throw e }) }
+    } })
+    const ask = (ok, err, o, watch) => {
+      if (typeof ok !== 'function') throw new TypeError('The first argument must be a function')
+      const id = ++seq
+      waiting.set(id, { ok, err, watch, timeout: o?.timeout })
+      post({ k: 'geo', id, watch })
+      return id
+    }
+    geo.getCurrentPosition = (ok, err, o) => { ask(ok, err, o, false) }
+    geo.watchPosition = (ok, err, o) => ask(ok, err, o, true)
+    geo.clearWatch = id => { if (waiting.delete(id)) post({ k: 'geoStop', id }) }
+    addEventListener('pagehide', () => { if (waiting.size) { waiting.clear(); post({ k: 'geoStop' }) } })
+  }
   // camera/mic live -> tab is never put to sleep during a meeting
   const md = navigator.mediaDevices
   if (md?.getUserMedia) {

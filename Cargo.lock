@@ -87,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "almac-browruster"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "adblock",
  "aes",
@@ -100,6 +100,7 @@ dependencies = [
  "muda",
  "objc2",
  "objc2-app-kit",
+ "objc2-core-location",
  "objc2-foundation",
  "objc2-web-kit",
  "pbkdf2",
