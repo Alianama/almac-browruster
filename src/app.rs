@@ -59,6 +59,7 @@ pub enum Ev {
     Scriptlets(String),
     Shot(Option<Vec<u8>>, String, String), // PNG of the visible page, url, title
     ShotOpen, // floating screenshot thumbnail clicked
+    GeoAsk(u64, String), // a site asked for the location: prompt id, origin
     Update(Value), // updater state change from its thread (merged into self.update)
     RulesReady,
     Toast(String),
@@ -158,7 +159,8 @@ pub struct App {
     scriptlets: Option<String>, // uBlock Origin Lite bundle, None until loaded
     update: Value, // {status, version, notes, progress, error} as the UI expects, plus the signed file entry
     update_next: f64, // next automatic update check
-    shot: Option<(WebView, PathBuf, f64, bool)>, // macOS-style floating thumbnail, its file, when to move on, sliding out
+    shot: Option<(WebView, PathBuf, f64, bool)>,
+    geo_asks: std::collections::HashMap<u64, String>, // location prompts waiting for an answer: id -> origin // macOS-style floating thumbnail, its file, when to move on, sliding out
 }
 
 fn now() -> f64 {
@@ -310,6 +312,7 @@ impl App {
             #[cfg(target_os = "macos")]
             rules: Default::default(),
             shot: None,
+            geo_asks: Default::default(),
             update: json!({ "status": "idle" }),
             update_next: now() + 15_000.0,
             scriptlets: std::fs::read_to_string(store::data_dir().join("adblock-scriptlets.js")).ok(), // cached: tabs restored at launch get them too
@@ -380,6 +383,9 @@ impl App {
     }
 
     pub fn start(&mut self) {
+        // before any tab exists: WebKit reads which delegate methods exist when a web view is created
+        #[cfg(target_os = "macos")]
+        geo::install(self.proxy.clone(), &self.ui);
         self.window.set_focus();
         self.layout();
         let id = self.st["activeProfile"].as_str().unwrap_or("").to_string();
@@ -1078,6 +1084,15 @@ impl App {
                     }
                 }
             }
+            Ev::GeoAsk(id, origin) => match self.st["sitePerms"][&origin]["geolocation"].as_str() {
+                #[cfg(target_os = "macos")]
+                Some(v @ ("allow" | "block")) => geo::answer(id, v == "allow"),
+                _ => {
+                    let host = host_of(&origin);
+                    self.geo_asks.insert(id, origin);
+                    self.emit("perm-request", json!({ "id": id, "host": host, "kinds": ["geolocation"] }));
+                }
+            },
             Ev::ShotOpen => if let Some((_, path, _, _)) = self.shot.take() { let _ = std::process::Command::new("open").arg(path).spawn(); },
             Ev::Scriptlets(js) => self.scriptlets = Some(js), // tabs opened from now on get them
             Ev::Toast(t) => self.toast(&t),
@@ -1929,7 +1944,18 @@ impl App {
                 self.mark();
             }
             "boostZap" => self.toast("Zap is not available in this version yet. Add a CSS rule in Boost This Site (⌘⌥K)"),
-            "permAnswer" | "sitePerm" | "authAnswer" => {} // WebKit shows its own permission & sign-in prompts
+            // only location asks go through our prompt (geo below); WebKit handles camera/mic and sign-in itself
+            "permAnswer" => if let Some(id) = arg["id"].as_u64() {
+                let allow = arg["allow"] == true;
+                if let (true, Some(origin)) = (arg["remember"] == true, self.geo_asks.remove(&id)) {
+                    self.st["sitePerms"][&origin]["geolocation"] = json!(if allow { "allow" } else { "block" });
+                    self.mark();
+                }
+                self.geo_asks.remove(&id);
+                #[cfg(target_os = "macos")]
+                geo::answer(id, allow);
+            },
+            "sitePerm" | "authAnswer" => {}
             "clearCache" | "clearCookies" | "clearAll" => {
                 let pid = self.active_profile();
                 if let Some(v) = self.tabs.iter().find(|t| t.profile_id == pid && t.view.is_some()).and_then(|t| t.view.as_ref()) {
@@ -2559,6 +2585,51 @@ fn copy_png(png: &[u8]) -> bool {
 }
 #[cfg(not(target_os = "macos"))]
 fn copy_png(_: &[u8]) -> bool { false }
+
+// Location: wry answers WebKit's camera/mic asks but not the (private) geolocation one, so WebKit denied every site.
+// We add that delegate method to wry's UI delegate class; the decision comes back through the site-permission prompt.
+#[cfg(target_os = "macos")]
+mod geo {
+    use super::{Ev, EventLoopProxy};
+    use block2::{Block, RcBlock};
+    use objc2::runtime::{AnyClass, AnyObject, Bool, Sel};
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+
+    static PROXY: Mutex<Option<EventLoopProxy<Ev>>> = Mutex::new(None);
+    thread_local! { static PENDING: RefCell<(u64, HashMap<u64, RcBlock<dyn Fn(Bool)>>)> = Default::default(); }
+
+    // -[WKUIDelegatePrivate _webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:] (macOS 12+)
+    unsafe extern "C-unwind" fn ask(_this: &AnyObject, _sel: Sel, _wv: &AnyObject, origin: &objc2_web_kit::WKSecurityOrigin, _frame: &AnyObject, decide: &Block<dyn Fn(Bool)>) {
+        let (proto, host, port) = unsafe { (origin.protocol().to_string(), origin.host().to_string(), origin.port()) };
+        let origin = if port > 0 { format!("{proto}://{host}:{port}") } else { format!("{proto}://{host}") };
+        let id = PENDING.with(|p| { let mut p = p.borrow_mut(); p.0 += 1; let id = p.0; p.1.insert(id, decide.copy()); id });
+        match PROXY.lock().unwrap().as_ref() {
+            Some(proxy) => { let _ = proxy.send_event(Ev::GeoAsk(id, origin)); }
+            None => answer(id, false),
+        }
+    }
+
+    pub fn install(proxy: EventLoopProxy<Ev>, any_view: &wry::WebView) {
+        use wry::WebViewExtMacOS;
+        *PROXY.lock().unwrap() = Some(proxy);
+        // the class of wry's delegate object (all wry web views share it)
+        let delegate: *mut AnyObject = unsafe { objc2::msg_send![&*any_view.webview(), UIDelegate] };
+        let Some(delegate) = (unsafe { delegate.as_ref() }) else { return eprintln!("location: web view has no UI delegate") };
+        let cls = delegate.class();
+        let sel = objc2::sel!(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:);
+        // v@:@@@@? = void (self, _cmd, webView, origin, frame, block)
+        let imp: objc2::runtime::Imp = unsafe { std::mem::transmute(ask as unsafe extern "C-unwind" fn(_, _, _, _, _, _)) };
+        unsafe { objc2::ffi::class_addMethod(cls as *const AnyClass as *mut AnyClass, sel, imp, c"v@:@@@@?".as_ptr()) };
+    }
+
+    pub fn answer(id: u64, allow: bool) {
+        if let Some(decide) = PENDING.with(|p| p.borrow_mut().1.remove(&id)) {
+            decide.call((Bool::new(allow),));
+        }
+    }
+}
 
 /// Moves a child view sideways with Core Animation (CSS animations stall in a brand-new WKWebView).
 #[cfg(target_os = "macos")]

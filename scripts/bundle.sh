@@ -28,6 +28,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSCameraUsageDescription</key><string>Websites you allow can use the camera (video calls).</string>
+  <key>NSLocationUsageDescription</key><string>Websites you allow can see your location (maps, delivery, weather).</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Websites you allow can see your location (maps, delivery, weather).</string>
   <key>NSMicrophoneUsageDescription</key><string>Websites you allow can use the microphone (calls, voice notes).</string>
   <!-- plain http pages load in the web views (HTTPS-Only falls back to http when a site has no https) -->
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
