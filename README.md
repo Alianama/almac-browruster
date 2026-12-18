@@ -112,7 +112,13 @@ scripts/bundle.sh                       # build dist/Almac Browruster.app
 <details>
 <summary><b>Do I have to sign in to websites again?</b></summary>
 
-Yes, for now. Each engine keeps cookies in its own storage, and WebKit can't read Chromium's. Tabs, bookmarks, history, settings and saved passwords do come over, so signing in again goes quickly with autofill.
+Mostly not. Quit Browruster and run this once in Terminal:
+
+```sh
+open -a "Almac Browruster" --args --import-almac-cookies
+```
+
+macOS asks once for access to "Almac Browser Safe Storage" in the Keychain (click **Allow**). Browruster then copies the website logins (cookies) from every Almac Browser profile and container into the matching profile. Nothing leaves your Mac. Sites that keep their login in local storage (WhatsApp Web, Telegram Web, Discord) still need you to sign in once.
 </details>
 
 <details>

@@ -1,10 +1,8 @@
-## 🦀 Almac Browruster 1.0
-Almac rebuilt in Rust on the Mac's own web engine (WebKit) instead of Electron + Chromium. The app is about 7 MB instead of 250 MB and uses much less memory.
-- **First launch** copies your tabs, bookmarks, history, settings and encrypted passwords from Almac Browser. You need to sign in to websites again (cookies can't move between engines).
-- **Ad blocker like Brave**: EasyList, EasyPrivacy, uBlock Origin, Brave and Indonesian (ABPindo) lists, blocked inside WebKit, plus uBlock Origin Lite scriptlets against anti-adblock. ⌘K › "Pause / resume ad blocker on this site" when a site breaks.
-- **YouTube**: ads are muted and skipped as soon as they can be.
-- **Screenshot** (⌘⇧2): the page in a dark browser frame with tab and address bar, copied to the clipboard and saved to your macOS screenshot folder.
-- **Google sign-in** shows the current Google page.
-- **In-app updates**: Almac Browruster menu › Check for Updates…
-
-Not in this version: Chrome extensions, DNS-over-HTTPS, proxy per profile, request log, certificate details, Glance, Almi pet, Quick Search (⌥Space), Touch ID, import from Chrome. Apple Silicon Macs only for now.
+## 🔐 Bring your logins over from Almac Browser
+Quit Almac Browruster, then run this once in Terminal:
+```
+open -a "Almac Browruster" --args --import-almac-cookies
+```
+macOS asks once for access to "Almac Browser Safe Storage" in the Keychain: click **Allow**. Your website logins (cookies) from every Almac Browser profile and container are copied into the same profile here. Reload your tabs and you're signed in.
+- Everything stays on your Mac. Decrypted cookies are never written to disk.
+- Sites that keep their login in local storage (WhatsApp Web, Telegram Web, Discord) still need you to sign in again.

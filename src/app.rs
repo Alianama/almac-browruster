@@ -387,6 +387,44 @@ impl App {
         self.start_adblock();
     }
 
+    fn import_almac_cookies(&mut self) {
+        let stores = match crate::cookie_import::read_all() {
+            Ok(s) => s,
+            Err(e) => return self.toast(&format!("Could not import logins: {e}")),
+        };
+        let mut n = 0;
+        #[cfg(target_os = "macos")]
+        {
+            use objc2::rc::Retained;
+            use objc2::runtime::AnyObject;
+            use objc2_foundation::{NSDate, NSDictionary, NSHTTPCookie, NSString, NSUUID};
+            let mtm = objc2::MainThreadMarker::new().expect("main thread");
+            for (key, cookies) in &stores {
+                let id = NSUUID::from_bytes(data_store_id(key));
+                let store = unsafe { objc2_web_kit::WKWebsiteDataStore::dataStoreForIdentifier(&id, mtm) };
+                let jar = unsafe { store.httpCookieStore() };
+                for c in cookies {
+                    // NSHTTPCookie property keys are these plain strings ("HttpOnly" has no public constant)
+                    let mut props: Vec<(&str, Retained<AnyObject>)> = vec![
+                        ("Domain", NSString::from_str(&c.domain).into()), ("Name", NSString::from_str(&c.name).into()),
+                        ("Value", NSString::from_str(&c.value).into()), ("Path", NSString::from_str(&c.path).into()),
+                    ];
+                    if let Some(e) = c.expires { props.push(("Expires", NSDate::dateWithTimeIntervalSince1970(e).into())); }
+                    if c.secure { props.push(("Secure", NSString::from_str("TRUE").into())); }
+                    if c.http_only { props.push(("HttpOnly", NSString::from_str("TRUE").into())); }
+                    if let Some(s) = c.same_site { props.push(("SameSite", NSString::from_str(s).into())); }
+                    let keys: Vec<Retained<NSString>> = props.iter().map(|(k, _)| NSString::from_str(k)).collect();
+                    let dict = NSDictionary::from_retained_objects(&keys.iter().map(|k| &**k).collect::<Vec<_>>(), &props.into_iter().map(|(_, v)| v).collect::<Vec<_>>());
+                    if let Some(cookie) = unsafe { NSHTTPCookie::cookieWithProperties(&dict) } {
+                        unsafe { jar.setCookie_completionHandler(&cookie, None) };
+                        n += 1;
+                    }
+                }
+            }
+        }
+        self.toast(&format!("Imported {n} cookies from Almac Browser ({} profiles). Reload your tabs to use the logins.", stores.len()));
+    }
+
     // ---------- helpers ----------
     fn profile(&self, id: &str) -> Option<&Value> {
         self.st["profiles"].as_array()?.iter().find(|p| p["id"] == id)
@@ -1379,7 +1417,14 @@ impl App {
         let active = self.active();
         fn view_of(app: &App, active: Option<usize>) -> Option<&WebView> { active.and_then(|i| app.tabs[i].view.as_ref()) }
         match ty {
-            "ready" => self.mark(),
+            "ready" => {
+                self.mark();
+                // one-off, from Terminal: open -a "Almac Browruster" --args --import-almac-cookies (once the UI can show the result)
+                static IMPORTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                if std::env::args().any(|a| a == "--import-almac-cookies") && !IMPORTED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    self.import_almac_cookies();
+                }
+            }
             "navigate" => {
                 let input = s.trim();
                 let lower = input.to_lowercase();

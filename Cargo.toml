@@ -1,10 +1,11 @@
 [package]
 name = "almac-browruster"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 
 [dependencies]
 adblock = { version = "0.13.7", default-features = false, features = ["content-blocking", "embedded-domain-resolver"] }
+aes = "0.8" # Chromium cookie decryption (AES-128-CBC), already used by aes-gcm
 aes-gcm = "0.10"
 arboard = "3.7.0"
 base64 = "0.22"
@@ -28,9 +29,9 @@ wry = { version = "0.58.2", features = ["devtools"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString", "NSError", "NSArray", "NSURL", "NSData", "NSDictionary"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSError", "NSArray", "NSURL", "NSData", "NSDictionary", "NSDate", "NSUUID", "NSHTTPCookie"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSPasteboard"] }
-objc2-web-kit = { version = "0.3", features = ["WKContentRuleList", "WKContentRuleListStore", "WKUserContentController", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataStore", "WKSnapshotConfiguration", "objc2-app-kit", "block2"] }
+objc2-web-kit = { version = "0.3", features = ["WKContentRuleList", "WKContentRuleListStore", "WKUserContentController", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataStore", "WKHTTPCookieStore", "WKSnapshotConfiguration", "objc2-app-kit", "block2"] }
 
 [profile.release]
 opt-level = 3

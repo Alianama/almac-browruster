@@ -3,6 +3,7 @@
 // Same data files and the same UI <-> main messages as the Electron version (window.almac.cmd / ask / on*).
 mod adblock;
 mod app;
+mod cookie_import;
 mod lookalike;
 mod store;
 mod updater;
