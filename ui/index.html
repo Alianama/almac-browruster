@@ -1,0 +1,1939 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Almac Browruster</title>
+  <link rel="stylesheet" href="../fonts/silkscreen/index.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <header class="top"><div class="logo pixel"><img src="logo.svg" alt=""><span>ALMAC</span></div><span id="privBadge" class="priv-badge pixel" hidden>PRIVATE</span><span id="focusBadge" class="focus-badge pixel" hidden></span></header>
+
+    <div class="nav">
+      <button data-cmd="back" title="Back (⌘[)" data-icon="back"></button>
+      <button data-cmd="forward" title="Forward (⌘])" data-icon="forward"></button>
+      <button data-cmd="reloadOrStop" id="reloadBtn" title="Reload (⌘R)" data-icon="reload"></button>
+      <button data-cmd="newTab" title="New tab (⌘T)" data-icon="plus"></button>
+    </div>
+
+    <div class="search-wrap">
+      <div class="search glass" id="searchBox"><i class="url-progress"></i><button type="button" id="siteBtn" class="site-btn" title="Site info: connection, certificate, cookies, permissions"></button><input id="url" placeholder="Search Google or type a URL" spellcheck="false" autocomplete="off"><button type="button" id="zoomBtn" class="zoom-chip" title="Zoom for this site — click to reset to 100% (⌘0)" hidden></button><button type="button" id="starBtn" class="site-btn" title="Bookmark this page (⌘D)" data-icon="star"></button></div>
+      <div id="suggest" class="suggest glass" hidden></div>
+    </div>
+
+    <div class="ext-row"><browser-action-list id="actions" alignment="bottom right"></browser-action-list><button id="extBtn" class="mini" title="Extensions (almac://extensions)" data-icon="ext"></button><button id="dlBtn" class="mini" title="Downloads (⌘J)"><span data-icon="download"></span><canvas id="dlRing" width="10" height="10" hidden></canvas><b id="dlCount" class="pixel" hidden></b></button></div>
+
+    <section class="tabs-card glass" id="tabsPanel">
+      <div class="label"><button type="button" id="profBadge" class="prof-badge pixel"></button><span class="ws-tools"><span id="count"></span></span></div>
+      <div id="tabs"></div>
+    </section>
+
+    <form id="newProfile" class="glass">
+      <input id="pname" placeholder="Profile name" autocomplete="off">
+      <input type="color" id="pcolor" value="#ffc93c" title="Profile color">
+      <button title="Create & sign in to Google" data-icon="check"></button>
+    </form>
+
+    <footer class="bottom glass">
+      <div class="profiles-row"><div id="profiles"></div><button id="settingsBtn" class="mini" type="button" title="Settings (⌘,)" data-icon="gear"></button></div>
+      <div class="status">
+        <button id="pwBtn" title="Almac Passwords (⌘⇧P)" data-icon="key"></button>
+        <button id="historyBtn" title="History & Bookmarks (⌘Y)" data-icon="clock"></button>
+        <button id="catBtn" title="Almi's house: let her out or call her home"></button>
+        <button data-cmd="music" id="musicBtn" title="Music player (⌘⇧M)" data-icon="headphones"></button>
+        <button data-cmd="theme" id="themeBtn" title="Theme"></button>
+      </div>
+    </footer>
+  </aside>
+
+  <div id="dragbar"></div>
+  <div id="edge" title="Hover here to open the sidebar"></div>
+  <div id="resizer" title="Drag to resize · double-click to hide/pin the sidebar (⌘S)"></div>
+  <div id="peekSnap" class="snaps" hidden></div>
+  <div id="coverSnap" class="snaps" hidden></div>
+  <div id="paneA" class="pane"></div><div id="paneB" class="pane"></div>
+  <div id="splitter" title="Drag to resize panels"></div>
+  <div id="findbar" hidden>
+    <span data-icon="search"></span>
+    <input id="findInput" placeholder="Find in page" autocomplete="off" spellcheck="false">
+    <span id="findCount"></span>
+    <button type="button" class="mini" id="findPrev" title="Previous (⌘⇧G)" data-icon="findUp"></button>
+    <button type="button" class="mini" id="findNext" title="Next (⌘G)" data-icon="findDown"></button>
+    <button type="button" class="mini" id="findClose" title="Close (Esc)" data-icon="x"></button>
+  </div>
+  <div id="toast" hidden></div>
+  <div id="loadbar" hidden><i></i></div>
+  <div id="glance" hidden><div id="glanceSnap" class="snaps"></div><div id="glanceFrame"></div>
+    <div id="glanceBar" class="glass"><span class="g-meta"><b id="glanceTitle"></b><small id="glanceHost"></small></span>
+      <button type="button" class="mini" data-cmd="glanceCopy" title="Copy link" data-icon="copy"></button>
+      <button type="button" class="mini" data-cmd="glanceExpand" title="Open as tab (⌘↩)" data-icon="external"></button>
+      <button type="button" class="mini" data-cmd="glanceClose" title="Close (Esc)" data-icon="x"></button></div></div>
+  <nav id="bmbar"><button type="button" id="bmAll" class="bm-item bm-icon" title="All bookmarks (⌘⌥B)" data-icon="grid"></button><span class="bm-sep"></span><div id="bmItems"></div><button type="button" id="bmMore" class="bm-item bm-icon" title="Other bookmarks" data-icon="more" hidden></button><div class="logo pixel bm-logo"><span>ALMAC</span><img src="logo.svg" alt=""></div></nav>
+  <div id="overlay" hidden><div id="snap" class="snaps"></div></div>
+  <div id="frame">
+    <div id="page" class="almac-page" hidden></div>
+    <div class="empty err-page" id="errPage" hidden>
+      <canvas id="errCat" width="192" height="192"></canvas>
+      <h2 id="errTitle"></h2>
+      <p id="errText"></p>
+      <code id="errCode"></code>
+      <div id="errActions" class="err-actions"></div>
+    </div>
+    <div class="empty" id="empty" hidden>
+      <img src="logo.svg" alt="" class="start-logo">
+      <h1>ALMAC</h1>
+      <div class="start-wrap">
+        <form id="startForm" class="start-search glass">
+          <span data-icon="search"></span>
+          <input id="startInput" placeholder="Search or type a URL" autocomplete="off" spellcheck="false">
+          <button type="button" id="startEngine" class="engine-chip" title="Change search engine"></button>
+        </form>
+        <div id="startSuggest" class="suggest glass" hidden></div>
+      </div>
+      <p class="priv-note" id="privNote" hidden>You've gone private. Almac won't save your browsing history, cookies and site data, or info entered in forms. Extensions are off. Downloads stay in your Downloads folder. Your activity might still be visible to the websites you visit, your employer or school, and your internet provider.</p>
+      <p class="start-hint"><kbd>⌘K</kbd> command palette · <kbd>⌘T</kbd> new tab · <kbd>⌘⇧T</kbd> reopen tab · <kbd>⌘,</kbd> settings</p>
+    </div>
+  </div>
+
+<script src="icons.js"></script>
+<script src="almi.js"></script>
+<script>
+// panel yang jarang dibuka (ui/panels/*.js) dimuat saat pertama kali dipanggil. Script biasa: berbagi scope global dengan file ini,
+// dan deklarasi function di sana menimpa stub di window
+const panelLoads = {}
+function lazy(file, ...names) {
+  for (const n of names) {
+    const stub = window[n] = async (...a) => {
+      await (panelLoads[file] ||= new Promise((ok, fail) => document.head.append(Object.assign(document.createElement('script'), { src: `panels/${file}.js`, onload: ok, onerror: () => { delete panelLoads[file]; fail(new Error('panel gagal dimuat: ' + file)) } }))))
+      if (window[n] === stub) throw new Error(n + ' tidak ada di panels/' + file + '.js')
+      return window[n](...a)
+    }
+  }
+}
+// semua ikon UI memakai ikon animasi Lucide (ui/icons.js); nama lokal -> nama ikon
+const ICON_SET = window.ALMAC_ICONS || {}
+const ICON_MAP = {
+  back: 'chevron-left', forward: 'chevron-right', reload: 'refresh-cw', plus: 'plus', search: 'search', shield: 'shield-check',
+  ext: 'blocks', check: 'check', x: 'x', system: 'monitor', light: 'sun', dark: 'moon', pin: 'pin', gear: 'settings',
+  trash: 'trash-2', key: 'key-round', clock: 'history', globe: 'globe', edit: 'pencil', up: 'chevron-left', down: 'chevron-right',
+  copy: 'copy', move: 'arrow-right', lock: 'lock', warn: 'triangle-alert', cookie: 'cookie', camera: 'camera', mic: 'mic',
+  location: 'map-pin', bell: 'bell', split: 'panel-left', private: 'eye-off', findUp: 'chevron-up', findDown: 'chevron-down', file: 'file-down', pause: 'pause', play: 'play', cancel: 'circle-x', retry: 'rotate-ccw', folderPlus: 'folder-plus', user: 'user', grid: 'layout-grid', folder: 'folder', folderOpen: 'folder-open', chevron: 'chevron-right', more: 'chevrons-right', clipboard: 'clipboard', external: 'external-link', info: 'info', cert: 'badge-check',
+}
+const $ = s => document.querySelector(s)
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+const iconEl = name => wsIcon(ICON_MAP[name] || name)
+
+// Windows/Linux: teks shortcut di UI ditulis gaya Mac (⌘⇧T) -> tampil sebagai Ctrl+Shift+T
+const MAC = almac.platform === 'darwin'
+document.body.classList.add(MAC ? 'mac' : 'win')
+if (!MAC) {
+  const KEY = { '⌘': 'Ctrl', '⌃': 'Ctrl', '⌥': 'Alt', '⇧': 'Shift' }
+  const fix = s => s.replace(/([⌘⌃⌥⇧]+)(.?)/g, (_, k, next) => [...new Set([...k].map(c => KEY[c]))].join('+') + (/^[\s-]?$/.test(next) ? '' : '+') + next)
+    .replace(/↩/g, 'Enter').replace(/⌫/g, 'Backspace')
+  const SYM = /[⌘⌃⌥⇧↩⌫]/
+  const fixNode = n => {
+    if (n.nodeType === 3) { if (SYM.test(n.nodeValue)) n.nodeValue = fix(n.nodeValue); return }
+    if (n.nodeType !== 1) return
+    for (const a of ['title', 'placeholder']) { const v = n.getAttribute(a); if (v && SYM.test(v)) n.setAttribute(a, fix(v)) }
+    for (const c of n.childNodes) fixNode(c)
+  }
+  // ponytail: semua teks baru dipindai lewat MutationObserver (satu tempat, bukan di tiap string); ganti ke helper per string kalau terasa berat
+  new MutationObserver(ms => { for (const m of ms) m.type === 'childList' ? m.addedNodes.forEach(fixNode) : fixNode(m.target) })
+    .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] })
+  fixNode(document.body)
+}
+
+document.querySelectorAll('[data-icon]').forEach(e => e.replaceChildren(iconEl(e.dataset.icon)))
+document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => almac.cmd(b.dataset.cmd)))
+
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return u } }
+const looksUrl = v => /^[a-z]+:\/\//i.test(v) || /^[^\s]+\.[^\s]{2,}$/.test(v) || v.startsWith('localhost')
+
+// ---- saran pencarian (bookmark + history + mesin pencari), dipakai kolom alamat & halaman awal ----
+function attachSuggest(input, box) {
+  let items = [], idx = -1, seq = 0, timer
+  const close = () => { box.hidden = true; items = []; idx = -1 }
+  const go = v => { if (v.trim()) almac.cmd('navigate', v); input.value = input === url ? input.value : ''; close(); input.blur() }
+  const draw = () => {
+    box.replaceChildren(...items.map((it, i) => el('div', {
+      className: 'sug' + (i === idx ? ' sel' : ''),
+      onmousedown: e => { e.preventDefault(); go(it.go) },
+    }, iconEl(it.icon), el('span', { textContent: it.text }), it.sub ? el('small', { textContent: it.sub }) : '')))
+    box.hidden = !items.length
+    // tinggi maksimal = sisa ruang sampai bawah jendela (sisanya di-scroll)
+    if (!box.hidden) box.style.maxHeight = Math.max(160, innerHeight - box.getBoundingClientRect().top - 16) + 'px'
+  }
+  const update = async () => {
+    const q = input.value.trim()
+    const my = ++seq
+    if (!q) return close()
+    const r = await almac.ask('suggest', q)
+    if (my !== seq || document.activeElement !== input) return // sudah ada ketikan baru
+    items = [
+      { icon: looksUrl(q) ? 'globe' : 'search', text: q, sub: looksUrl(q) ? 'Open' : lastState?.engineName, go: q },
+      ...r.bookmarks.map(b => ({ icon: 'star', text: b.title || b.url, sub: host(b.url), go: b.url })),
+      ...r.history.map(h => ({ icon: 'clock', text: h.title || h.url, sub: host(h.url), go: h.url })),
+      ...r.search.map(t => ({ icon: looksUrl(t) ? 'globe' : 'search', text: t, go: t })),
+    ]
+    idx = 0
+    draw()
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 90) })
+  input.addEventListener('keydown', e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
+      e.preventDefault()
+      idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+      draw()
+    }
+    if (e.key === 'Enter') { e.preventDefault(); go(idx > 0 ? items[idx].go : input.value) } // item 0 = teks yang diketik (bisa basi kalau ngetik cepat)
+    if (e.key === 'Escape') box.hidden ? input.blur() : close()
+  })
+  input.addEventListener('blur', () => { seq++; close() })
+}
+const url = $('#url')
+const sug = $('#suggest')
+attachSuggest(url, sug)
+url.addEventListener('focus', () => url.select())
+almac.onFocusUrl(() => url.focus())
+
+$('#newProfile').addEventListener('submit', e => {
+  e.preventDefault()
+  almac.cmd('addProfile', { name: $('#pname').value.trim(), color: $('#pcolor').value })
+  $('#pname').value = ''
+  $('#newProfile').classList.remove('open')
+})
+
+// halaman penuh almac:// (Downloads, History, Bookmarks, Extensions, Settings) di area halaman, seperti chrome://
+const openPage = page => almac.cmd('openPage', page)
+$('#extBtn').addEventListener('click', () => openPage('extensions'))
+$('#historyBtn').addEventListener('click', () => openPage('history'))
+$('#dlBtn').addEventListener('click', () => openPage('downloads'))
+almac.onOpenImport(() => openImport())
+// ---- Glance: latar = snapshot tab (diburamkan), kotak halaman = native view dari main; UI menggambar bingkai & toolbar ----
+almac.onGlance(g => {
+  const box = $('#glance')
+  box.hidden = !g
+  if (!g) return $('#glanceSnap').replaceChildren()
+  if (g.open) paintSnaps($('#glanceSnap'), g.snap)
+  const b = g.bounds
+  Object.assign($('#glanceFrame').style, { left: b.x + 'px', top: b.y + 'px', width: b.width + 'px', height: b.height + 'px' })
+  Object.assign($('#glanceBar').style, { left: b.x + 'px', top: b.y - g.bar + 'px', width: b.width + 'px', height: g.bar - 6 + 'px' })
+  $('#glanceTitle').textContent = g.title || host(g.url)
+  $('#glanceHost').textContent = host(g.url)
+})
+$('#glance').addEventListener('mousedown', e => { if (!e.target.closest('#glanceBar')) almac.cmd('glanceClose') })
+
+// ---- lembar shortcut (⌘/): daftar dari menu app + gestur, bisa dicari ----
+async function openShortcuts() {
+  const sections = await almac.ask('shortcuts')
+  const search = el('input', { className: 'field', placeholder: 'Search shortcuts…', spellcheck: false })
+  const body = el('div', { className: 'keys-cols' }) // kolom di dalam area scroll (kolom CSS dengan tinggi terbatas meluber ke samping)
+  const draw = () => {
+    const q = search.value.trim().toLowerCase()
+    body.replaceChildren(...sections.map(sec => {
+      const items = sec.items.filter(it => !q || (sec.title + ' ' + it.label + ' ' + it.keys.join(' ')).toLowerCase().includes(q))
+      return items.length ? el('section', { className: 'keys-sec' }, el('h3', { className: 'pixel', textContent: sec.title }),
+        ...items.map(it => el('div', { className: 'keys-row' }, el('span', { textContent: it.label }),
+          el('span', { className: 'keys' }, ...it.keys.map(k => el('kbd', { textContent: k })))))) : ''
+    }))
+    if (!body.children.length || [...body.children].every(c => !c.tagName)) body.replaceChildren(el('p', { className: 'none', textContent: 'No shortcut found.' }))
+  }
+  search.oninput = draw
+  draw()
+  openModal('Keyboard Shortcuts', [search, el('div', { className: 'keys-list' }, body)], [{ label: 'Close', primary: true }])
+}
+almac.onOpenShortcuts(() => openShortcuts())
+
+// ---- Boosts: CSS & JS sendiri per situs ----
+async function openBoost() {
+  const b = await almac.ask('boostGet')
+  if (!b) return toast('Boosts work on websites only', 'warn')
+  const on = el('input', { type: 'checkbox', checked: b.on })
+  const css = el('textarea', { className: 'field code', value: b.css, spellcheck: false, placeholder: '/* CSS for ' + b.host + ', e.g. */\n.ads, #sidebar { display: none !important; }' })
+  const js = el('textarea', { className: 'field code', value: b.js, spellcheck: false, placeholder: '// JavaScript, runs after every page load\ndocument.title = "☕ " + document.title' })
+  openModal('Boost · ' + b.host, [
+    el('p', { className: 'modal-text', textContent: 'Your own CSS and JavaScript for this site, applied every time it loads. Zap hides an element with one click.' }),
+    el('label', { className: 'check' }, on, el('span', { textContent: 'Boost on' })),
+    el('label', { className: 'row' }, el('span', { textContent: 'CSS' }), css),
+    el('label', { className: 'row' }, el('span', { textContent: 'JavaScript' }), js),
+  ], [
+    { label: 'Zap element', onClick: () => setTimeout(() => almac.cmd('boostZap'), 250) },
+    { label: 'Cancel' },
+    { label: 'Save', primary: true, onClick: () => almac.cmd('boostSave', { host: b.host, css: css.value, js: js.value, on: on.checked }) },
+  ])
+}
+almac.onOpenBoost(() => openBoost())
+
+// chrome://passwords, version, about -> dialog Almac (settings, history, bookmarks, downloads, extensions jadi tab almac://)
+almac.onChromePage(page => ({ passwords: () => openPasswords(), version: () => openUpdate(), about: () => openUpdate() })[page]?.())
+
+// ---- halaman almac:// (seperti chrome://downloads): digambar di area halaman, tab-nya tidak punya webContents ----
+const dayLabel = d => {
+  const yesterday = new Date(Date.now() - 864e5)
+  if (d.toDateString() === new Date().toDateString()) return 'Today'
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+// baris daftar: klik = buka di tab ini (seperti Chrome), ⌘-klik / klik tengah = tab baru
+const libRow = (title, url, meta, ...actions) => el('div', { className: 'hrow', title: url,
+  onclick: e => almac.cmd(e.metaKey || e.ctrlKey ? 'open' : 'openHere', url), onauxclick: e => { if (e.button === 1) almac.cmd('open', url) } },
+  meta, el('div', { className: 'meta' }, el('b', { textContent: title || url }), el('small', { textContent: host(url) })), ...actions)
+const rowBtn = (icon, title, fn) => el('button', { type: 'button', className: 'mini hx', title, onclick: e => { e.stopPropagation(); fn() } }, iconEl(icon))
+const fmtBytes = n => !n ? '0 B' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB'
+const DL_STATE = { completed: 'Completed', cancelled: 'Cancelled', interrupted: 'Failed / interrupted', paused: 'Paused' }
+function downloadRow(d) {
+  const live = d.state === 'progressing' || d.state === 'paused'
+  const pct = d.total ? Math.round(d.received / d.total * 100) : 0
+  const act = (icon, title, cmd) => el('button', { type: 'button', className: 'mini', title, onclick: e => { e.stopPropagation(); almac.cmd(cmd, d.id) } }, iconEl(icon))
+  return el('div', { className: 'hrow dl ' + d.state, title: d.url, onclick: () => d.state === 'completed' && almac.cmd('dlOpen', d.id) },
+    iconEl('file'),
+    el('div', { className: 'meta' },
+      el('b', { textContent: d.filename }),
+      live ? el('div', { className: 'dl-bar' }, el('i', { style: `width:${pct}%` })) : '',
+      el('small', { textContent: live ? `${fmtBytes(d.received)} / ${d.total ? fmtBytes(d.total) : '?'}${d.state === 'paused' ? ' · paused' : ' · ' + pct + '%'}` : `${DL_STATE[d.state] || d.state} · ${fmtBytes(d.total || d.received)}` })),
+    el('div', { className: 'dl-actions' },
+      ...(d.state === 'progressing' ? [act('pause', 'Pause', 'dlPause'), act('cancel', 'Cancel', 'dlCancel')] : []),
+      ...(d.state === 'paused' ? [act('play', 'Resume', 'dlResume'), act('cancel', 'Cancel', 'dlCancel')] : []),
+      ...(d.state === 'completed' ? [act('folderOpen', 'Show in Finder', 'dlShow')] : []),
+      ...(!live ? [act('x', 'Remove from list', 'dlRemove')] : [])))
+}
+
+const PAGE_NAV = [['downloads', 'Downloads', 'download'], ['history', 'History', 'clock'], ['bookmarks', 'Bookmarks', 'star'], ['passwords', 'Passwords', 'key'], ['extensions', 'Extensions', 'ext'], ['settings', 'Settings', 'gear']]
+const PAGE_BTN = { downloads: '#dlBtn', history: '#historyBtn', extensions: '#extBtn' }
+let pageKey = '', pageVer = '', pageList = null, pageSearch = null
+function renderPage(s) {
+  const m = /^almac:\/\/([a-z-]+)\/?([a-z-]*)/i.exec(s.url || '')
+  $('#page').hidden = !m
+  for (const [id, sel] of Object.entries(PAGE_BTN)) $(sel).classList.toggle('on', m?.[1] === id)
+  if (!m || !PAGES[m[1]]) { pageKey = ''; return }
+  const [, name, sub] = m
+  const key = `${name}/${sub}|${s.activeProfile}`
+  // isi daftar dimuat ulang saat datanya berubah (progres unduhan, bookmark, ekstensi); kolom cari tidak dibangun ulang
+  const ver = String({ downloads: s.downloadsVersion, bookmarks: s.bookmarksVersion, extensions: JSON.stringify(s.extensions), passwords: s.pw.unlocked + s.pw.dir }[name] ?? '')
+  if (key === pageKey && ver === pageVer) return
+  const fresh = key !== pageKey
+  pageKey = key; pageVer = ver
+  fresh ? buildPage(name, sub) : fillPage(name)
+}
+function buildPage(name, sub) {
+  const P = PAGES[name]
+  pageSearch = P.search ? el('input', { className: 'field pg-search', placeholder: P.search, spellcheck: false, autocomplete: 'off' }) : null
+  if (pageSearch) { let tm; pageSearch.oninput = () => { clearTimeout(tm); tm = setTimeout(() => fillPage(name), 120) } }
+  pageList = el('div', { className: 'pg-list' })
+  $('#page').replaceChildren(
+    el('nav', { className: 'pg-nav' }, ...PAGE_NAV.map(([id, label, icon]) => el('button', { type: 'button', className: id === name ? 'on' : '',
+      onclick: () => { if (id !== name) almac.cmd('navigate', 'almac://' + id) } }, iconEl(icon), el('span', { textContent: label })))),
+    el('header', { className: 'pg-head' }, el('h1', { className: 'pixel', textContent: PAGE_NAV.find(p => p[0] === name)[1] }), ...(pageSearch ? [pageSearch] : []), ...(P.tools?.() || [])),
+    pageList)
+  $('#page').scrollTop = 0
+  name === 'settings' ? settingsPage(pageList, sub || 'general') : fillPage(name)
+}
+async function fillPage(name) {
+  const list = pageList
+  const rows = await PAGES[name].fill?.(pageSearch?.value.trim() || '')
+  if (rows && list === pageList) list.replaceChildren(...rows) // halaman sudah berganti selama menunggu -> buang
+}
+const pageEmpty = text => [el('p', { className: 'none', textContent: text })]
+const groupRows = (items, groupOf, row) => {
+  const out = []
+  let last
+  for (const it of items) { const g = groupOf(it); if (g !== last) out.push(el('div', { className: 'day', textContent: last = g })); out.push(row(it)) }
+  return out
+}
+const tool = (icon, label, onclick, cls = '') => el('button', { type: 'button', className: cls, onclick }, iconEl(icon), label)
+const PAGES = {
+  downloads: {
+    search: 'Search downloads',
+    tools: () => [tool('folderOpen', 'Open folder', () => almac.cmd('dlOpenFolder')), tool('trash', 'Clear list', () => { almac.cmd('dlClear'); setTimeout(() => fillPage('downloads'), 400) })], // file di disk tidak dihapus
+    fill: async q => {
+      const items = (await almac.ask('downloads')).filter(d => !q || d.filename.toLowerCase().includes(q.toLowerCase()))
+      return items.length ? items.map(downloadRow) : pageEmpty(q ? 'No matching downloads.' : 'No downloads yet. Files are saved automatically to your download folder.')
+    },
+  },
+  history: {
+    search: 'Search history',
+    tools: () => [tool('download', 'Import…', () => openImport()),
+      tool('trash', 'Clear all…', async () => { if (await confirmModal('Clear history', 'All history in this profile will be deleted.', 'Clear all')) { almac.cmd('historyClear'); setTimeout(() => fillPage('history'), 50) } }, 'danger')],
+    fill: async q => {
+      const items = await almac.ask('history', q)
+      return items.length ? groupRows(items, h => dayLabel(new Date(h.ts)), h => libRow(h.title, h.url,
+        el('time', { textContent: new Date(h.ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) }),
+        rowBtn('x', 'Remove from history', () => { almac.cmd('historyRemove', h.url); setTimeout(() => fillPage('history'), 50) }))) : pageEmpty(q ? 'No matching history.' : 'No history.')
+    },
+  },
+  bookmarks: {
+    search: 'Search bookmarks',
+    tools: () => [tool('folderPlus', 'New folder', () => newFolder([])), tool('download', 'Import…', () => openImport())],
+    fill: async q => {
+      const items = (await almac.ask('bookmarks', q)).filter(b => !b.folder)
+      return items.length ? groupRows(items, b => b.path.join(' / ') || 'Bookmark bar', b => Object.assign(libRow(b.title, b.url, favicon(b),
+        rowBtn('edit', 'Edit', () => editBookmark(b)), rowBtn('x', 'Delete bookmark', () => almac.cmd('bookmarkRemove', b.id))), { oncontextmenu: e => bookmarkCtx(b, e) }))
+        : pageEmpty(q ? 'No matching bookmarks.' : 'No bookmarks yet. Press ⌘D or the star icon in the address bar, or import from Chrome/Brave.')
+    },
+  },
+  passwords: {
+    search: 'Search sites, usernames, groups',
+    tools: () => [tool('plus', 'Add', () => editPassword(null, () => fillPage('passwords'))),
+      tool('download', 'Import CSV', async () => { const r = await askErr('pwImport'); if (r?.error) toast('Import failed: ' + r.error, 'warn'); else if (r) { toast(`Imported ${r.added} new, ${r.updated} updated`, 'download'); fillPage('passwords') } }),
+      tool('file', 'Export CSV', () => exportPasswords()), tool('gear', 'Settings', () => passwordSettings()), tool('lock', 'Lock', () => almac.cmd('pwLock'))],
+    fill: q => passwordTable(q),
+  },
+  extensions: {
+    tools: () => [tool('plus', 'Chrome Web Store', () => almac.cmd('webStore')), tool('folderOpen', 'Load unpacked', () => almac.cmd('extLoadUnpacked'))],
+    fill: async () => extRows(lastState),
+  },
+  settings: {},
+}
+// notifikasi kecil saat unduhan dimulai (klik = buka daftar unduhan)
+let toastTimer
+function toast(text, icon = 'info', onClick) {
+  const t = $('#toast')
+  t.replaceChildren(iconEl(icon), el('span', { textContent: text }))
+  t.hidden = false
+  t.onclick = () => { t.hidden = true; onClick?.() }
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { t.hidden = true }, 3500)
+}
+almac.onDownloadStarted(name => toast('Downloading ' + name, 'file', () => openPage('downloads')))
+almac.onToast(text => toast(text, 'shield'))
+// ---- bookmark halaman aktif ----
+$('#starBtn').addEventListener('click', e => { e.stopPropagation(); bookmarkCurrent() })
+
+// ---- import dari browser lain ----
+async function openImport() {
+  const sources = await almac.ask('importSources')
+  const target = lastState.profiles.find(p => p.id === lastState.activeProfile)
+  if (!sources.length) return openModal('Import', el('p', { className: 'modal-text', textContent: 'No Chrome, Brave, Edge, Arc, or Vivaldi found on this device.' }), [{ label: 'Close', primary: true }])
+  let picked = sources[0]
+  const wantB = el('input', { type: 'checkbox', checked: true }), wantH = el('input', { type: 'checkbox', checked: true })
+  const list = el('div', { className: 'import-list' }, ...Object.entries(Object.groupBy(sources, s => s.label)).flatMap(([label, items]) => [
+    el('div', { className: 'day', textContent: label }),
+    ...items.map(s => {
+      const radio = el('input', { type: 'radio', name: 'src', checked: s === picked })
+      radio.onchange = () => { picked = s; wantB.disabled = !s.bookmarks; wantB.checked &&= s.bookmarks; wantH.disabled = !s.history }
+      return el('label', { className: 'import-src' }, radio, el('div', { className: 'meta' }, el('b', { textContent: s.name }), el('small', { textContent: [s.email, s.dir].filter(Boolean).join(' · ') })),
+        el('small', { className: 'badges', textContent: [s.bookmarks && 'bookmark', s.history && 'history'].filter(Boolean).join(' + ') }))
+    }),
+  ]))
+  const go = el('button', { type: 'button', className: 'primary', textContent: 'Import' })
+  go.onclick = async () => {
+    if (!wantB.checked && !wantH.checked) return
+    go.disabled = true; go.textContent = 'Importing…'
+    try {
+      const r = await almac.ask('importRun', { browser: picked.browser, dir: picked.dir, bookmarks: wantB.checked, history: wantH.checked })
+      closeModal()
+      openModal('Import complete', el('p', { className: 'modal-text', textContent: `Imported ${r.bookmarks} ${r.bookmarks === 1 ? 'bookmark' : 'bookmarks'} and ${r.history} history ${r.history === 1 ? 'entry' : 'entries'} from ${picked.label} "${picked.name}" into Almac profile "${target.name}". Existing data was not duplicated.` }), [{ label: 'OK', primary: true }])
+      if (pageKey) fillPage(pageKey.split('/')[0]) // halaman History / Bookmarks yang terbuka ikut diperbarui
+    } catch (e) {
+      go.disabled = false; go.textContent = 'Import'
+      alertBox.textContent = 'Failed: ' + e.message.replace(/^Error invoking remote method 'ask': (Error: )?/, '')
+    }
+  }
+  const alertBox = el('p', { className: 'modal-text error' })
+  await openModal('Import from another browser', [
+    el('p', { className: 'modal-text', textContent: `Choose a source profile. Data goes into Almac profile "${target.name}". Passwords & cookies are not imported (they are encrypted by the source browser).` }),
+    list,
+    el('div', { className: 'inline' }, el('label', { className: 'check' }, wantB, el('span', { textContent: 'Bookmarks' })), el('label', { className: 'check' }, wantH, el('span', { textContent: 'History' }))),
+    alertBox,
+  ], [{ label: 'Cancel' }])
+  $('.modal .actions').append(go)
+}
+
+// ---- modal pixel (pengganti dialog bawaan macOS) ----
+// Halaman web adalah native view yang selalu di atas UI, jadi main menyembunyikannya selama modal terbuka
+// dan mengirim snapshot halaman untuk dijadikan latar blur.
+let modalOpen = false, modalOnClose = null
+async function openModal(title, body, actions, onClose) {
+  closeCtx()
+  closeBmMenus()
+  endPeek(true)
+  if (modalOpen) closeModal()
+  modalOpen = true
+  modalOnClose = onClose
+  paintSnaps($('#snap'), await almac.ask('modalOpen'))
+  const primary = actions.find(a => a.primary)
+  const form = el('form', { className: 'modal glass', onsubmit: e => { e.preventDefault(); if (primary && primary.onClick?.() !== false) closeModal() } },
+    el('h2', { textContent: title }),
+    ...[].concat(body),
+    el('div', { className: 'actions' }, ...actions.map(a => el('button', {
+      type: a.primary ? 'submit' : 'button',
+      className: [a.primary && 'primary', a.danger && 'danger'].filter(Boolean).join(' '),
+      textContent: a.label,
+      onclick: a.primary ? undefined : () => { if (a.onClick?.() !== false) closeModal() },
+    }))))
+  $('#overlay').replaceChildren($('#snap'), form)
+  $('#overlay').hidden = false
+  ;(form.querySelector('input') || form.querySelector('button.primary, button'))?.focus()
+}
+function closeModal() {
+  if (!modalOpen) return
+  modalOpen = false
+  $('#overlay').hidden = true
+  almac.cmd('modalClose')
+  const cb = modalOnClose
+  modalOnClose = null
+  cb?.()
+}
+$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay' || e.target.closest('#snap')) closeModal() })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (modalOpen) closeModal(); else if (!$('#glance').hidden) almac.cmd('glanceClose'); closeCtx() } })
+
+// screenshot halaman (1-2 panel) ditempatkan persis di posisi aslinya
+const paintSnaps = (box, shots) => {
+  box.replaceChildren(...(shots || []).map(s => el('img', { src: s.src, alt: '', style: `left:${s.x}px;top:${s.y}px;width:${s.width}px;height:${s.height}px` })))
+  box.hidden = !shots?.length
+}
+
+const confirmModal = (title, text, okLabel = 'Delete') => new Promise(resolve => {
+  let ok = false
+  openModal(title, el('p', { className: 'modal-text', textContent: text }), [
+    { label: 'Cancel' },
+    { label: okLabel, primary: true, danger: true, onClick: () => { ok = true } },
+  ], () => resolve(ok)) // Esc / klik luar / Batal = false
+})
+
+const promptModal = (title, label, value = '', okLabel = 'Save') => new Promise(resolve => {
+  let result = null
+  const input = el('input', { className: 'field', value, maxLength: 60 })
+  openModal(title, el('label', { className: 'row' }, el('span', { textContent: label }), input), [
+    { label: 'Cancel' },
+    { label: okLabel, primary: true, onClick: () => { result = input.value.trim() || null } },
+  ], () => resolve(result))
+})
+
+// tombol yang harus diklik 2x untuk aksi berbahaya di dalam modal
+const twoStep = (label, sure, fn, disabled) => {
+  const b = el('button', { type: 'button', className: 'danger wide', textContent: label, disabled })
+  b.onclick = () => { if (b.dataset.armed) { fn(); closeModal() } else { b.dataset.armed = '1'; b.textContent = sure } }
+  return b
+}
+
+// ---- menu klik kanan pixel ----
+let ctxEl = null
+function closeCtx() {
+  if (!ctxEl) return
+  ctxEl.remove(); ctxEl = null
+  if (!bmMenus.length) coverPage(false)
+}
+async function ctxMenu(x, y, items, { cover } = {}) {
+  closeCtx()
+  if (cover) await coverPage(true) // menu di atas area halaman: halaman diganti snapshot dulu
+  ctxEl = el('div', { className: 'ctx glass' }, ...items.map(it => it === '-' ? el('hr') : el('button', {
+    type: 'button', className: 'ctx-item' + (it.danger ? ' danger' : ''), disabled: !!it.disabled,
+    onclick: () => { closeCtx(); it.onClick() },
+  }, it.icon ? iconEl(it.icon) : el('i'), el('span', { textContent: it.label }))))
+  document.body.append(ctxEl)
+  // tanpa cover: tetap di dalam sidebar (area halaman web tertutup native view)
+  const maxX = cover ? innerWidth : $('#sidebar').offsetWidth
+  ctxEl.style.left = Math.max(6, Math.min(x, maxX - ctxEl.offsetWidth - 6)) + 'px'
+  ctxEl.style.top = Math.max(6, Math.min(y, innerHeight - ctxEl.offsetHeight - 6)) + 'px'
+}
+document.addEventListener('mousedown', e => { if (ctxEl && !ctxEl.contains(e.target)) closeCtx() })
+addEventListener('blur', closeCtx)
+
+// ---- ikon animasi: Lucide + animateicons (dikonversi oleh scripts/build-icons.js) ----
+const POPULAR = ['briefcase', 'house', 'laptop', 'code', 'terminal', 'gamepad', 'book-open', 'graduation-cap', 'music', 'clapperboard',
+  'shopping-cart', 'palette', 'plane', 'lightbulb', 'coffee', 'star', 'flame', 'heart', 'rocket', 'globe', 'camera', 'dumbbell',
+  'wallet', 'message-circle', 'bell', 'zap', 'sparkles', 'folder', 'calendar', 'trophy', 'leaf', 'moon', 'sun', 'cpu', 'database',
+  'cloud', 'pen-tool', 'mic', 'headphones', 'tv', 'car', 'bike', 'map-pin', 'gift', 'dog', 'cat', 'users', 'github', 'chart-line',
+  'shield', 'lock', 'bot', 'brain', 'atom', 'flask-conical', 'stethoscope', 'tent', 'mountain', 'sprout', 'shopping-bag', 'piggy-bank',
+  'mail', 'video', 'image', 'bookmark', 'flag', 'target', 'compass', 'feather', 'gem', 'crown', 'party-popper', 'utensils', 'activity',
+].filter(n => ICON_SET[n])
+const ICON_NAMES = [...POPULAR, ...Object.keys(ICON_SET).filter(n => !POPULAR.includes(n))]
+const EASE = { linear: 'linear', easeIn: 'cubic-bezier(.42,0,1,1)', easeOut: 'cubic-bezier(0,0,.58,1)', easeInOut: 'cubic-bezier(.42,0,.58,1)' }
+const toEasing = e => Array.isArray(e) ? `cubic-bezier(${e.join(',')})` : EASE[e] || 'ease'
+const TF = { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 } // properti transform + nilai awal
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+// ikon workspace: nama ikon Lucide -> SVG, selain itu (emoji) tampil sebagai teks
+function wsIcon(icon) {
+  const span = el('span', { className: 'wsi' })
+  if (ICON_SET[icon]) { span.innerHTML = ICON_SET[icon].s; span.dataset.icon = icon } else span.textContent = icon || ''
+  return span
+}
+const offsetsFor = (t, len) => t.times?.length === len ? t.times : Array.from({ length: len }, (_, i) => len > 1 ? i / (len - 1) : 0)
+const sampleAt = (vals, offs, o) => { // nilai di offset o (untuk array keyframe yang panjangnya beda)
+  for (let i = 1; i < vals.length; i++) if (o <= offs[i]) return vals[i - 1] + (vals[i] - vals[i - 1]) * ((o - offs[i - 1]) / ((offs[i] - offs[i - 1]) || 1))
+  return vals[vals.length - 1]
+}
+// putar variant "animate" motion memakai Web Animations API
+function playIcon(span) {
+  const spec = ICON_SET[span?.dataset?.icon]?.a
+  if (!spec || reducedMotion.matches) return
+  span.querySelectorAll('[data-a]').forEach(node => {
+    node.getAnimations().forEach(a => a.cancel())
+    const { animate, normal } = spec[node.dataset.a]
+    const { transition: base = {}, ...target } = animate
+    const groups = {}
+    for (const k of Object.keys(target)) (groups[k in TF ? 'transform' : k] ||= []).push(k)
+    for (const [group, keys] of Object.entries(groups)) {
+      const t = { ...base, ...base[keys.find(k => base[k])] } // transition khusus per properti
+      const series = Object.fromEntries(keys.map(k => {
+        let v = [].concat(target[k])
+        if (v.length === 1) v = [normal[k] ?? (k in TF ? TF[k] : v[0]), v[0]] // satu nilai = dari keadaan normal
+        return [k, v]
+      }))
+      const n = Math.max(...Object.values(series).map(v => v.length))
+      const offs = offsetsFor(t, n)
+      const val = (k, i) => {
+        const v = series[k]
+        if (!v) return TF[k]
+        return v.length === n ? v[i] : sampleAt(v, offsetsFor(t, v.length), offs[i])
+      }
+      const frames = offs.map((offset, i) => {
+        let f
+        if (group === 'transform') {
+          const s = val('scale', i)
+          f = { transform: `translate(${val('x', i)}px, ${val('y', i)}px) rotate(${val('rotate', i)}deg) scale(${s * val('scaleX', i)}, ${s * val('scaleY', i)}) skewX(${val('skewX', i)}deg) skewY(${val('skewY', i)}deg)` }
+        } else {
+          const v = val(group, i)
+          f = group === 'pathLength' ? { strokeDasharray: `${v} 1` } : group === 'pathOffset' ? { strokeDashoffset: -v } : { [group]: v }
+        }
+        f.offset = offset
+        if (Array.isArray(t.ease) && typeof t.ease[0] !== 'number' && t.ease.length === n - 1 && i < n - 1) f.easing = toEasing(t.ease[i])
+        return f
+      })
+      if (group === 'pathLength' && !node.hasAttribute('pathLength')) node.setAttribute('pathLength', '1')
+      node.animate(frames, {
+        duration: (t.duration ?? 0.4) * 1000,
+        delay: (t.delay || 0) * 1000,
+        easing: Array.isArray(t.ease) && typeof t.ease[0] !== 'number' ? 'linear' : toEasing(t.ease),
+        iterations: t.repeat === 'Infinity' ? 3 : (t.repeat || 0) + 1, // ponytail: animasi tak terbatas dibatasi 3x
+        direction: t.repeatType === 'reverse' || t.repeatType === 'mirror' ? 'alternate' : 'normal',
+      })
+    }
+  })
+}
+// putar animasi ikon saat kursor masuk ke tombol/baris yang berisi ikon, dan saat diklik
+const ICON_HOSTS = 'button, .tab, .sug, .hrow, .ext-run, .ws-name, .icon-preview'
+const playIn = host => { const i = host?.querySelector(':scope > .wsi, :scope > * > .wsi') || host?.querySelector('.wsi'); if (i) playIcon(i) }
+document.addEventListener('mouseover', e => {
+  const host = e.target.closest(ICON_HOSTS)
+  if (host && !host.contains(e.relatedTarget)) playIn(host)
+})
+document.addEventListener('click', e => playIn(e.target.closest(ICON_HOSTS)))
+
+let lastState
+const WS_COLORS = ['', '#41a6f6', '#ffc93c', '#ff6b7a', '#7eebd3', '#a7f070', '#b07cff', '#ff9f43'] // warna grup tab & profil
+
+// pemilih ikon animasi (dipakai profil): [kotak cari, grid]
+function iconPicker(draft, onPick) {
+  const search = el('input', { className: 'field', placeholder: `Search ${ICON_NAMES.length} icons, e.g. code, home`, autocomplete: 'off' })
+  const grid = el('div', { className: 'icon-grid' })
+  const fill = () => {
+    const q = search.value.trim().toLowerCase()
+    const list = q ? ICON_NAMES.filter(n => n.includes(q)) : ICON_NAMES
+    grid.replaceChildren(...(q ? list : ['', ...list]).map((icon, i) => {
+      const cell = el('button', {
+        type: 'button', className: 'icon-cell' + (icon === draft.icon ? ' on' : ''), title: icon || 'No icon',
+        onclick() {
+          draft.icon = icon
+          grid.querySelectorAll('.icon-cell.on').forEach(c => c.classList.remove('on'))
+          this.classList.add('on')
+          this.classList.remove('bump'); void this.offsetWidth; this.classList.add('bump')
+          playIcon(this.firstChild)
+          onPick()
+        },
+      }, icon ? wsIcon(icon) : el('span', { className: 'wsi', textContent: '—' }))
+      if (i < 60) cell.style.animationDelay = i * 10 + 'ms' // muncul bertahap
+      return cell
+    }))
+    if (!list.length) grid.append(el('p', { className: 'none', textContent: 'No icons found.' }))
+  }
+  let timer
+  search.oninput = () => { clearTimeout(timer); timer = setTimeout(fill, 100) }
+  fill()
+  return [search, grid]
+}
+
+// ---- info situs (seperti ikon gembok di Chrome) ----
+const SEC_ICON = { secure: 'lock', insecure: 'warn', neutral: 'search' }
+const siteBtn = $('#siteBtn')
+siteBtn.addEventListener('click', e => { e.stopPropagation(); openSiteInfo() })
+$('.search').addEventListener('mousedown', e => { if (e.target === e.currentTarget) { e.preventDefault(); url.focus() } })
+const PERMS = [['camera', 'Camera', 'camera'], ['microphone', 'Microphone', 'mic'], ['geolocation', 'Location', 'location'],
+  ['notifications', 'Notifications', 'bell'], ['clipboard', 'Read clipboard', 'clipboard'], ['openExternal', 'Open other apps', 'external']]
+const PERM_ASK = { camera: 'use your camera', microphone: 'use your microphone', geolocation: 'know your location', notifications: 'send notifications', clipboard: 'read your clipboard', openExternal: 'open another app' }
+const fmtDate = sec => new Date(sec * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
+const card = (icon, title, sub, ...extra) => el('div', { className: 'site-card' }, iconEl(icon), el('div', { className: 'meta' }, el('b', { textContent: title }), el('small', { textContent: sub })), ...extra)
+
+// header keamanan yang dicek (Site info): ada = hijau, tidak ada = merah
+const SEC_HEADERS = [['strict-transport-security', 'HSTS'], ['content-security-policy', 'CSP'], ['x-frame-options', 'X-Frame-Options'],
+  ['x-content-type-options', 'X-Content-Type-Options'], ['referrer-policy', 'Referrer-Policy'], ['permissions-policy', 'Permissions-Policy']]
+const codeClass = c => c >= 500 ? 'c5' : c >= 400 ? 'c4' : c >= 300 ? 'c3' : 'c2'
+const toggleLink = (icon, label, target) => {
+  const text = el('span', { textContent: (target.hidden ? 'Show ' : 'Hide ') + label })
+  return el('button', { type: 'button', className: 'link', onclick: () => { target.hidden = !target.hidden; text.textContent = (target.hidden ? 'Show ' : 'Hide ') + label } }, iconEl(icon), text)
+}
+const dl = rows => el('dl', { className: 'cert' }, ...rows.filter(r => r[1]).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', {}, v)]))
+
+lazy('site', 'openSiteInfo', 'openRequestLog')
+almac.onOpenSiteInfo(() => openSiteInfo())
+
+almac.onOpenRequestLog(() => openRequestLog())
+
+// situs meminta izin -> modal pixel (pengganti prompt bawaan)
+almac.onPermRequest(({ id, host, kinds }) => {
+  let answered = false
+  const remember = el('input', { type: 'checkbox', checked: true })
+  const answer = allow => { answered = true; almac.cmd('permAnswer', { id, allow, remember: remember.checked }) }
+  openModal('Site permission', [
+    el('p', { className: 'modal-text' }, el('b', { textContent: host }), ' wants to ' + kinds.map(k => PERM_ASK[k] || k).join(' and ') + '.'),
+    el('label', { className: 'check' }, remember, el('span', { textContent: 'Remember for this site' })),
+  ], [
+    { label: 'Block', onClick: () => answer(false) },
+    { label: 'Allow', primary: true, onClick: () => answer(true) },
+  ], () => { if (!answered) almac.cmd('permAnswer', { id, allow: false, remember: false }) })
+})
+
+// login HTTP Basic/Digest (router, iLO, ...) atau proxy yang minta password
+almac.onAuthRequest(({ id, host, realm, proxy }) => {
+  let answered = false
+  const user = el('input', { className: 'field', placeholder: 'Username', autocomplete: 'off', spellcheck: false })
+  const pass = pwField('Password')
+  openModal(proxy ? 'Proxy sign-in' : 'Sign in', [
+    el('p', { className: 'modal-text' }, el('b', { textContent: host }), proxy ? ' (proxy) requires a username and password.' : ' requires a username and password.', ...(realm ? [el('br'), 'Realm: ' + realm] : [])),
+    user, pass,
+  ], [
+    { label: 'Cancel' },
+    { label: 'Sign in', primary: true, onClick: () => { answered = true; almac.cmd('authAnswer', { id, username: user.value, password: pass.value }) } },
+  ], () => { if (!answered) almac.cmd('authAnswer', { id }) })
+})
+
+// ---- share screen: pilih layar / jendela (picker sistem macOS dipakai kalau tersedia) ----
+almac.onScreenPick(async ({ id, host, permission, sources, tabs, audio }) => {
+  let chosen = null, answered = false
+  const audioBox = el('input', { type: 'checkbox', checked: true })
+  const audioRow = el('label', { className: 'check', hidden: true }, audioBox, el('span', { textContent: 'Share tab audio' }))
+  const answer = c => { answered = true; almac.cmd('screenPick', { id, ...(c || {}) }) }
+  const pick = () => { if (chosen) { answer(chosen.tabId ? { tabId: chosen.tabId, audio: audioBox.checked } : { sourceId: chosen.sourceId }); closeModal() } }
+  const grid = el('div', { className: 'screen-grid' })
+  const card = (key, thumb, label, icon, onSelect) => el('button', { type: 'button', className: 'screen-card', title: label,
+    onclick() { onSelect(); grid.querySelectorAll('.screen-card').forEach(c => c.classList.toggle('on', c === this)) },
+    ondblclick() { onSelect(); pick() } },
+    thumb ? el('img', { src: thumb, alt: '' }) : el('div', { className: 'screen-blank' }, icon ? el('img', { className: 'screen-fav', src: icon, alt: '' }) : ''),
+    el('span', {}, ...(icon ? [el('img', { className: 'screen-ico', src: icon, alt: '' })] : []), el('span', { className: 'screen-label', textContent: label })))
+  const show = kind => {
+    chosen = null
+    tabsBar.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.kind === kind); b.classList.toggle('ask', b.dataset.kind === kind) })
+    audioRow.hidden = !(kind === 'tab' && audio)
+    if (kind === 'tab') {
+      const list = [...tabs.filter(t => !t.self), ...tabs.filter(t => t.self)] // tab meeting sendiri paling akhir
+      grid.replaceChildren(...list.map(t => card('t' + t.id, t.thumb, (t.self ? '(this tab) ' : '') + t.title, t.favicon, () => { chosen = { tabId: t.id } })))
+    } else if (permission !== 'granted') {
+      grid.replaceChildren(el('div', { className: 'site-card bad' }, iconEl('warn'), el('div', { className: 'meta' },
+        el('b', { textContent: 'Screen Recording permission needed' }),
+        el('small', { textContent: 'To share a window or your screen, allow Almac Browruster in System Settings › Privacy & Security › Screen & System Audio Recording, then reopen Almac. Sharing a tab works without it.' })),
+        el('div', { className: 'inline' }, el('button', { type: 'button', onclick: () => almac.cmd('screenAccess') }, 'Ask permission'), el('button', { type: 'button', onclick: () => almac.cmd('openScreenSettings') }, 'Open Settings'))))
+    } else grid.replaceChildren(...sources.filter(s => s.kind === kind).map(s => card(s.id, s.thumb, s.name, s.icon, () => { chosen = { sourceId: s.id } })))
+    if (!grid.children.length) grid.append(el('p', { className: 'none', textContent: 'Nothing to share here.' }))
+  }
+  const tabsBar = el('div', { className: 'seg' }, ...[['tab', 'Almac tab'], ['window', 'Window'], ['screen', 'Entire screen']].map(([k, t]) => {
+    const b = el('button', { type: 'button', textContent: t, onclick: () => show(k) }); b.dataset.kind = k; return b
+  }))
+  await openModal('Share your screen', [ // tunggu modal selesai dibuat sebelum menambah tombol Share
+    el('p', { className: 'modal-text' }, el('b', { textContent: host || 'This site' }), ' wants to see your screen. Pick a tab, a window, or your whole screen.'),
+    tabsBar, grid, audioRow,
+  ], [{ label: 'Cancel' }, { label: 'Share', primary: true, onClick: () => { pick(); return false } }], () => { if (!answered) answer(null) })
+  show(tabs.length ? 'tab' : 'screen')
+})
+
+// ---- sidebar: sembunyikan/tampilkan, muncul otomatis dari tepi kiri, ubah lebar ----
+const GAP_PX = 10 // samakan dengan --gap / GAP di main.js
+let peek = false, peekTimer
+async function startPeek() {
+  if (peek || !document.body.classList.contains('side-hidden') || modalOpen) return
+  peek = true
+  const snap = await almac.ask('peek', true) // halaman diganti snapshot supaya sidebar bisa tampil di atasnya
+  if (!peek) return almac.ask('peek', false)
+  paintSnaps($('#peekSnap'), snap)
+  document.body.classList.add('peek')
+}
+function endPeek(now) {
+  if (!peek) return
+  peek = false
+  clearTimeout(peekTimer)
+  document.body.classList.remove('peek')
+  // tunggu animasi meluncur keluar, baru kembalikan halaman asli
+  setTimeout(() => { if (!peek) { $('#peekSnap').hidden = true; almac.ask('peek', false) } }, now ? 0 : 220)
+}
+const sidebarBusy = () => document.activeElement === url || ctxEl || !sug.hidden
+// garis ubah-lebar dihitung bagian dari sidebar: kursor ke garis (untuk klik 2x = sematkan) tidak menutup sidebar
+const overSidebar = () => $('#sidebar').matches(':hover') || $('#resizer').matches(':hover')
+const scheduleEndPeek = () => {
+  if (!peek) return
+  clearTimeout(peekTimer)
+  peekTimer = setTimeout(() => { if (!sidebarBusy() && !overSidebar()) endPeek() }, 350)
+}
+$('#edge').addEventListener('mouseenter', startPeek)
+for (const node of [$('#sidebar'), $('#resizer')]) {
+  node.addEventListener('mouseenter', () => clearTimeout(peekTimer))
+  node.addEventListener('mouseleave', scheduleEndPeek)
+}
+url.addEventListener('blur', () => { if (!overSidebar()) scheduleEndPeek() })
+$('#peekSnap').addEventListener('mousedown', () => endPeek())
+
+const resizer = $('#resizer')
+resizer.addEventListener('pointerdown', e => {
+  e.preventDefault()
+  resizer.setPointerCapture(e.pointerId)
+  document.body.classList.add('resizing')
+  let frame = 0
+  resizer.onpointermove = ev => {
+    const w = Math.round(Math.min(420, Math.max(236, ev.clientX - GAP_PX / 2))) // main membatasi lagi sesuai lebar jendela
+    document.documentElement.style.setProperty('--sidebar', w + 'px')
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => almac.cmd('sidebarWidth', w)) // satu update halaman per frame
+  }
+  resizer.onpointerup = () => { resizer.onpointermove = resizer.onpointerup = null; document.body.classList.remove('resizing') }
+})
+// klik 2x garis: sembunyikan sidebar; saat sidebar muncul sementara, klik 2x garis yang sama = sematkan lagi
+resizer.addEventListener('dblclick', () => almac.cmd('sidebarToggle'))
+
+// ---- bookmark bar (seperti Chrome/Brave) ----
+// Dropdown tampil di atas area halaman (native view) -> halaman diganti snapshot selama menu terbuka.
+let pageCovered = false
+async function coverPage(on) {
+  if (on === pageCovered) return
+  pageCovered = on
+  if (on) {
+    const snap = await almac.ask('cover', true)
+    if (!pageCovered) return almac.ask('cover', false)
+    paintSnaps($('#coverSnap'), snap)
+  } else {
+    $('#coverSnap').hidden = true
+    almac.ask('cover', false)
+  }
+}
+
+const bmItems = $('#bmItems')
+let bmTreeNodes = [], bmVersion = null, bmMenus = []
+// daftar datar -> pohon folder, urutan asli. Folder bisa berupa entri (folder kosong ikut) atau tersirat dari path.
+function bmTree(list) {
+  const root = { children: [], path: [] }
+  const folderIn = (parent, name) => {
+    let f = parent.children.find(c => c.children && c.name === name)
+    if (!f) parent.children.push(f = { name, children: [], parentPath: parent.path, path: [...parent.path, name] })
+    return f
+  }
+  for (const b of list) {
+    const parent = b.path.reduce(folderIn, root)
+    if (b.folder) folderIn(parent, b.title)
+    else parent.children.push(b)
+  }
+  return root.children
+}
+// semua path folder (untuk pemilih folder)
+function folderPaths(nodes, out = [[]]) {
+  for (const n of nodes) if (n.children) { out.push(n.path); folderPaths(n.children, out) }
+  return out
+}
+// favicon: cache dari kunjungan -> /favicon.ico situs itu sendiri -> ikon globe (tanpa layanan pihak ketiga)
+const favicon = b => {
+  let origin = ''
+  try { const u = new URL(b.url); if (/^https?:$/.test(u.protocol)) origin = u.origin } catch {}
+  const sources = [b.icon, origin && origin + '/favicon.ico'].filter(Boolean)
+  if (!sources.length) return iconEl('globe')
+  const img = el('img', { alt: '', src: sources.shift(), loading: 'lazy' })
+  img.onerror = () => { sources.length ? (img.src = sources.shift()) : img.replaceWith(iconEl('globe')) }
+  return img
+}
+const openBookmark = (b, e) => { closeBmMenus(); (e?.metaKey || e?.ctrlKey || e?.button === 1) ? almac.cmd('open', b.url) : almac.cmd('openHere', b.url) }
+const bookmarkCtx = (b, e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  closeBmMenus(1) // tutup submenu, biarkan menu induk
+  ctxMenu(e.clientX, e.clientY, [
+    { icon: 'external', label: 'Open in new tab', onClick: () => { closeBmMenus(); almac.cmd('open', b.url) } },
+    { icon: 'edit', label: 'Edit…', onClick: () => { closeBmMenus(); editBookmark(b) } },
+    { icon: 'copy', label: 'Copy URL', onClick: () => navigator.clipboard.writeText(b.url) },
+    '-',
+    { icon: 'trash', label: 'Delete bookmark', danger: true, onClick: () => { closeBmMenus(); almac.cmd('bookmarkRemove', b.id) } },
+  ], { cover: true })
+}
+const newFolder = async (path = []) => {
+  const title = await promptModal('New folder', path.length ? 'Inside: ' + path.join(' / ') : 'In bookmark bar', '', 'Create')
+  if (title) almac.cmd('folderAdd', { path, title })
+}
+const folderCtx = (n, e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  closeBmMenus(1)
+  ctxMenu(e.clientX, e.clientY, [
+    { icon: 'folderPlus', label: 'New subfolder…', onClick: () => { closeBmMenus(); newFolder(n.path) } },
+    { icon: 'edit', label: 'Rename…', onClick: async () => {
+      closeBmMenus()
+      const newTitle = await promptModal('Rename folder', 'Folder name', n.name)
+      if (newTitle) almac.cmd('folderRename', { path: n.parentPath, title: n.name, newTitle })
+    } },
+    '-',
+    { icon: 'trash', label: 'Delete folder…', danger: true, onClick: async () => {
+      closeBmMenus()
+      const count = (function c(x) { return x.children.reduce((s, k) => s + (k.children ? c(k) : 1), 0) })(n)
+      if (await confirmModal('Delete folder', `Folder "${n.name}" and the ${count} ${count === 1 ? 'bookmark' : 'bookmarks'} inside it will be deleted.`)) almac.cmd('folderRemove', { path: n.parentPath, title: n.name })
+    } },
+  ], { cover: true })
+}
+// klik kanan area kosong bookmark bar
+$('#bmbar').addEventListener('contextmenu', e => {
+  if (e.target.closest('.bm-item')) return
+  e.preventDefault()
+  ctxMenu(e.clientX, e.clientY, [
+    { icon: 'folderPlus', label: 'New folder…', onClick: () => newFolder([]) },
+    { icon: 'star', label: 'Bookmark this page', onClick: () => bookmarkCurrent() },
+    '-',
+    { icon: 'x', label: 'Hide bookmark bar (⌘⇧B)', onClick: () => almac.cmd('bookmarkBarToggle') },
+  ], { cover: true })
+})
+
+// modal edit bookmark (juga muncul setelah ⌘D / bintang, seperti Chrome)
+async function editBookmark(b, justAdded) {
+  const all = await almac.ask('bookmarks', '')
+  const paths = folderPaths(bmTree(all))
+  const title = el('input', { className: 'field', value: b.title || '', placeholder: 'Name' })
+  const url = el('input', { className: 'field', value: b.url || '', placeholder: 'https://…', spellcheck: false })
+  const folder = el('select', { className: 'field' }, ...paths.map((p, i) => el('option', { value: i, textContent: p.length ? p.join(' / ') : 'Bookmark bar', selected: p.join('\u0000') === b.path.join('\u0000') })))
+  const addFolder = el('button', { type: 'button', className: 'link', onclick: async () => {
+    const name = await promptModal('New folder', 'Inside: ' + (paths[folder.value].join(' / ') || 'Bookmark bar'), '', 'Create')
+    if (name) { almac.cmd('folderAdd', { path: paths[folder.value], title: name }); b = { ...b, title: title.value, url: url.value, path: [...paths[folder.value], name] }; setTimeout(() => editBookmark(b, justAdded), 150) }
+  } }, iconEl('folderPlus'), el('span', { textContent: 'New folder' }))
+  openModal(justAdded ? 'Bookmark added' : 'Edit bookmark', [
+    el('label', { className: 'row' }, el('span', { textContent: 'Name' }), title),
+    el('label', { className: 'row' }, el('span', { textContent: 'URL' }), url),
+    el('label', { className: 'row' }, el('span', { textContent: 'Folder' }), folder),
+    addFolder,
+  ], [
+    { label: 'Delete', danger: true, onClick: () => almac.cmd('bookmarkRemove', b.id) },
+    { label: 'Save', primary: true, onClick: () => almac.cmd('bookmarkSave', { id: b.id, title: title.value, url: url.value, path: paths[folder.value] }) },
+  ])
+}
+async function bookmarkCurrent() {
+  const b = await almac.ask('bookmarkCurrent')
+  if (b) editBookmark(b, b.added)
+}
+almac.onBookmarkCurrent(() => bookmarkCurrent())
+
+function closeBmMenus(fromLevel = 0) {
+  bmMenus.splice(fromLevel).forEach(m => m.remove())
+  if (fromLevel === 0) {
+    document.querySelectorAll('.bm-item.open').forEach(b => b.classList.remove('open'))
+    if (!ctxEl) coverPage(false)
+  }
+}
+// menu folder; level 0 di bawah tombol bar, level berikutnya di samping baris folder
+let bmOpenSeq = 0
+async function openBmMenu(anchor, nodes, level = 0) {
+  closeBmMenus(level)
+  const seq = ++bmOpenSeq
+  // snapshot halaman yang masih loading bisa lambat: tombol langsung "open" (klik lagi = tutup), dan menu yang sudah dibatalkan/diganti tidak ditempel
+  if (level === 0) { anchor.classList.add('open'); await coverPage(true); if (seq !== bmOpenSeq || !anchor.classList.contains('open')) return }
+  let hoverTimer
+  const menu = el('div', { className: 'ctx glass bm-menu' }, ...(nodes.length ? nodes.map(n => {
+    if (n.children) {
+      const row = el('button', { type: 'button', className: 'ctx-item', onclick: () => openBmMenu(row, n.children, level + 1), oncontextmenu: e => folderCtx(n, e) },
+        iconEl('folder'), el('span', { textContent: n.name }), iconEl('chevron'))
+      row.onmouseenter = () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => openBmMenu(row, n.children, level + 1), 140) }
+      return row
+    }
+    const row = el('button', { type: 'button', className: 'ctx-item', title: n.url, onclick: e => openBookmark(n, e), onauxclick: e => { if (e.button === 1) openBookmark(n, e) }, oncontextmenu: e => bookmarkCtx(n, e) },
+      favicon(n), el('span', { textContent: n.title || n.url }))
+    row.onmouseenter = () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => closeBmMenus(level + 1), 140) }
+    return row
+  }) : [el('p', { className: 'none', textContent: 'Empty folder' })]))
+  document.body.append(menu)
+  bmMenus[level] = menu
+  const r = anchor.getBoundingClientRect()
+  let x = level === 0 ? r.left : r.right + 2, y = level === 0 ? r.bottom + 4 : r.top - 4
+  if (x + menu.offsetWidth > innerWidth - 8) x = level === 0 ? innerWidth - menu.offsetWidth - 8 : r.left - menu.offsetWidth - 2 // mentok kanan -> buka ke kiri
+  menu.style.left = Math.max(8, x) + 'px'
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px'
+}
+document.addEventListener('mousedown', e => { if (bmMenus.length && !e.target.closest('.bm-menu, .bm-item, .ctx')) closeBmMenus() })
+addEventListener('blur', () => closeBmMenus())
+
+function renderBar() {
+  bmItems.replaceChildren(...(bmTreeNodes.length ? bmTreeNodes.map(n => {
+    const b = n.children
+      ? el('button', { type: 'button', className: 'bm-item', title: n.name, onclick() { this.classList.contains('open') ? closeBmMenus() : openBmMenu(this, n.children) }, oncontextmenu: e => folderCtx(n, e) }, iconEl('folder'), el('span', { textContent: n.name }))
+      : el('button', { type: 'button', className: 'bm-item', title: n.url, onclick: e => openBookmark(n, e), onauxclick: e => { if (e.button === 1) openBookmark(n, e) }, oncontextmenu: e => bookmarkCtx(n, e) }, favicon(n), el('span', { textContent: n.title || n.url }))
+    b._node = n
+    return b
+  }) : [el('span', { className: 'bm-hint', textContent: 'No bookmarks yet — press ⌘D, or import from Chrome/Brave on the Bookmarks page.' })]))
+  fitBar()
+}
+// bookmark yang tidak muat disembunyikan dan bisa dibuka lewat tombol »
+function fitBar() {
+  const items = [...bmItems.querySelectorAll('.bm-item')]
+  items.forEach(i => { i.hidden = false })
+  const limit = bmItems.clientWidth
+  const hidden = items.filter(i => i.offsetLeft + i.offsetWidth > limit)
+  hidden.forEach(i => { i.hidden = true })
+  $('#bmMore').hidden = !hidden.length
+  $('#bmMore').onclick = function () { this.classList.contains('open') ? closeBmMenus() : openBmMenu(this, hidden.map(i => i._node)) }
+}
+new ResizeObserver(fitBar).observe(bmItems)
+$('#bmAll').addEventListener('click', () => openPage('bookmarks'))
+async function refreshBar(version) {
+  if (version === bmVersion) return
+  bmVersion = version
+  bmTreeNodes = bmTree(await almac.ask('bookmarks', ''))
+  renderBar()
+}
+
+// ---- cari di halaman (⌘F) ----
+const findInput = $('#findInput')
+let findTimer
+function openFind() {
+  document.body.classList.add('find-open')
+  $('#findbar').hidden = false
+  findInput.focus(); findInput.select()
+  if (findInput.value) almac.cmd('find', { text: findInput.value })
+}
+function closeFind() {
+  document.body.classList.remove('find-open')
+  $('#findbar').hidden = true
+  $('#findCount').textContent = ''
+  almac.cmd('findClose')
+}
+const findStep = forward => { if (findInput.value) almac.cmd('find', { text: findInput.value, forward, next: true }) }
+almac.onOpenFind(openFind)
+almac.onFindNext(() => { if ($('#findbar').hidden) { almac.cmd('findOpen'); openFind() } else findStep(true) })
+almac.onFindPrev(() => findStep(false))
+almac.onFindResult(r => {
+  $('#findCount').textContent = findInput.value ? `${r.active}/${r.matches}` : ''
+  $('#findbar').classList.toggle('none-found', !!findInput.value && !r.matches)
+})
+findInput.addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(() => almac.cmd('find', { text: findInput.value }), 120) })
+findInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); findStep(!e.shiftKey) }
+  if (e.key === 'Escape') closeFind()
+})
+$('#findPrev').addEventListener('click', () => findStep(false))
+$('#findNext').addEventListener('click', () => findStep(true))
+$('#findClose').addEventListener('click', closeFind)
+
+// ---- zoom ----
+$('#zoomBtn').addEventListener('click', e => { e.stopPropagation(); almac.cmd('zoom', 0) })
+
+// ---- split view ----
+const splitter = $('#splitter')
+splitter.addEventListener('pointerdown', e => {
+  e.preventDefault()
+  splitter.setPointerCapture(e.pointerId)
+  document.body.classList.add('resizing')
+  const area = $('#frame').getBoundingClientRect()
+  let frame = 0
+  splitter.onpointermove = ev => {
+    const ratio = Math.min(0.8, Math.max(0.2, (ev.clientX - area.left - GAP_PX / 2) / (area.width - GAP_PX)))
+    document.documentElement.style.setProperty('--split', ratio)
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => almac.cmd('splitRatio', ratio))
+  }
+  splitter.onpointerup = () => { splitter.onpointermove = splitter.onpointerup = null; document.body.classList.remove('resizing') }
+})
+splitter.addEventListener('dblclick', () => almac.cmd('splitRatio', 0.5))
+
+const THEME_LABEL = { system: 'Theme: system', light: 'Theme: light', dark: 'Theme: dark' }
+
+// ---- progres memuat: garis di atas halaman + isian di kolom alamat, tombol reload jadi stop; lambat -> toast (klik = berhenti) ----
+let slowTimer, slowFor = 0
+function renderLoading(l) {
+  const box = $('#searchBox'), pct = l ? Math.round(l.progress * 100) + '%' : '0%'
+  $('#loadbar').hidden = !l
+  $('#loadbar').firstChild.style.width = pct
+  box.classList.toggle('loading', !!l)
+  box.style.setProperty('--progress', pct)
+  const rb = $('#reloadBtn')
+  if (rb.dataset.stop !== String(!!l)) { rb.dataset.stop = !!l; rb.replaceChildren(iconEl(l ? 'x' : 'reload')); rb.title = l ? 'Stop loading' : 'Reload (⌘R)' }
+  if (!l) { clearTimeout(slowTimer); slowFor = 0; return }
+  if (slowFor === l.since) return
+  slowFor = l.since
+  clearTimeout(slowTimer)
+  slowTimer = setTimeout(() => { if (lastState?.loading?.since === l.since) toast(`${l.host || 'This site'} is slow to respond, still waiting… Click to stop`, 'clock', () => almac.cmd('reloadOrStop')) }, Math.max(0, 8000 - (Date.now() - l.since)))
+}
+
+// ---- tombol Downloads: cincin pixel di tepi tombol (10x10 sel, 36 sel keliling, searah jarum jam dari tengah atas) ----
+const RING = (() => { // urutan sel tepi
+  const c = []
+  for (let x = 5; x < 9; x++) c.push([x, 0])
+  for (let y = 0; y < 9; y++) c.push([9, y])
+  for (let x = 9; x > 0; x--) c.push([x, 9])
+  for (let y = 9; y > 0; y--) c.push([0, y])
+  for (let x = 0; x < 5; x++) c.push([x, 0])
+  return c
+})()
+let ringTimer, ringStep = 0
+function renderDlRing(active, progress) {
+  const cv = $('#dlRing'), on = active > 0
+  cv.hidden = !on
+  $('#dlBtn').classList.toggle('busy', on)
+  $('#dlCount').hidden = active < 2
+  $('#dlCount').textContent = active
+  $('#dlBtn').title = on ? `Downloads: ${active} running${progress >= 0 ? ' · ' + Math.round(progress * 100) + '%' : ''} (⌘J)` : 'Downloads (⌘J)'
+  clearInterval(ringTimer)
+  if (!on) return
+  const draw = () => {
+    const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement)
+    g.clearRect(0, 0, 10, 10)
+    // ukuran belum diketahui: 6 sel menyala berputar; selain itu sel terisi sesuai persen
+    const lit = progress < 0 ? i => (i - ringStep + RING.length) % RING.length < 6 : i => i < Math.max(1, Math.round(progress * RING.length))
+    const litColor = $('#dlBtn').classList.contains('on') ? '--border' : '--accent' // tombol aktif berlatar aksen
+    RING.forEach(([x, y], i) => { const on = lit(i); g.globalAlpha = on ? 1 : .3; g.fillStyle = css.getPropertyValue(on ? litColor : '--muted'); g.fillRect(x, y, 1, 1) })
+  }
+  draw()
+  if (progress < 0) ringTimer = setInterval(() => { ringStep = (ringStep + 1) % RING.length; draw() }, 90)
+}
+
+// ---- tema pixel: kartu pratinjau memakai token tema itu sendiri ([data-skin] di theme.css) ----
+const SKINS = [['classic', 'Classic'], ['pastel', 'Pastel'], ['midnight', 'Midnight'], ['horror', 'Horror'], ['gaming', 'Gaming'], ['gameboy', 'Game Boy'], ['terminal', 'Terminal'], ['synthwave', 'Synthwave']]
+function skinPicker(cur) {
+  const grid = el('div', { className: 'skin-grid' }, ...SKINS.map(([id, name]) => {
+    const b = el('button', { type: 'button', className: 'skin-card' + (id === cur ? ' on' : ''), title: name,
+      onclick() { almac.cmd('skin', id); grid.querySelectorAll('.skin-card').forEach(c => c.classList.toggle('on', c === this)) } },
+      el('span', { className: 'skin-prev' }, el('i'), el('i'), el('i')), el('span', { className: 'pixel', textContent: name }))
+    b.dataset.skin = id
+    return b
+  }))
+  return grid
+}
+
+// tab dipin terkunci ke situsnya; halamannya hanya bisa diganti di sini
+function editPinned(t) {
+  const input = el('input', { className: 'field', value: t.pinUrl || t.url || '', spellcheck: false, placeholder: 'https://…' })
+  openModal('Edit pinned tab', [
+    el('p', { className: 'modal-text', textContent: 'A pinned tab stays on its site: links to other sites open in a new tab. Change its page here.' }),
+    el('label', { className: 'row' }, el('span', { textContent: 'Pinned page' }), input),
+  ], [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: () => almac.cmd('pinEdit', { id: t.id, url: input.value }) }])
+}
+
+almac.onState(s => {
+  // sidebar: mode & lebar (jangan timpa saat sedang diseret)
+  const hidden = s.sidebar.mode === 'hidden'
+  if (document.body.classList.contains('side-hidden') !== hidden) {
+    document.body.classList.toggle('side-hidden', hidden)
+    if (!hidden) endPeek(true)
+  }
+  if (!document.body.classList.contains('resizing')) document.documentElement.style.setProperty('--sidebar', s.sidebar.width + 'px')
+  document.body.classList.toggle('no-bar', !s.bookmarkBar)
+  refreshBar(s.bookmarksVersion)
+  // pindah tab / buka halaman saat sidebar muncul sementara -> tutup supaya halaman baru terlihat
+  if (peek && lastState && s.url !== lastState.url) endPeek()
+
+  lastState = s
+  const profile = s.profiles.find(p => p.id === s.activeProfile)
+  document.documentElement.style.setProperty('--accent', s.accent || profile.color)
+  $('#actions').setAttribute('partition', 'persist:' + profile.id)
+  if (document.activeElement !== url) url.value = s.url
+  if (document.documentElement.dataset.skin !== s.skin) document.documentElement.dataset.skin = s.skin
+  renderLoading(s.loading)
+  if ($('#themeBtn').dataset.theme !== s.theme) { $('#themeBtn').dataset.theme = s.theme; $('#themeBtn').replaceChildren(iconEl(s.theme)) }
+  document.body.classList.toggle('split', !!s.split)
+  if (s.split) {
+    if (!document.body.classList.contains('resizing')) document.documentElement.style.setProperty('--split', s.split.ratio)
+    $('#paneA').classList.toggle('active', s.split.activeSide === 0)
+    $('#paneB').classList.toggle('active', s.split.activeSide === 1)
+  }
+  // mode privat
+  const isPrivate = !!s.profiles.find(p => p.id === s.activeProfile)?.ephemeral
+  document.body.classList.toggle('private', isPrivate)
+  $('#privBadge').hidden = !isPrivate
+  // profil aktif selalu terlihat di header (privat sudah punya badge PRIVATE sendiri)
+  const pb = $('#profBadge')
+  pb.hidden = isPrivate
+  const pbText = profile.name + (profile.tempAfter ? ' · TEMP' : '')
+  if (pb.textContent !== pbText) pb.textContent = pbText
+  pb.style.setProperty('--c', profile.color)
+  pb.title = `Profile: ${profile.name}${profile.tempAfter ? ` (temporary: unused tabs close after ${profile.tempAfter} min)` : ''} — click to switch`
+  $('#privNote').hidden = !isPrivate
+  $('#starBtn').hidden = isPrivate
+  $('#zoomBtn').hidden = s.zoom === 100
+  $('#zoomBtn').textContent = s.zoom + '%'
+  renderPage(s) // dulu: menyalakan tombol halaman yang terbuka (warna cincin unduhan ikut)
+  renderDlRing(s.downloadsActive, s.dlProgress)
+  $('#musicBtn').classList.toggle('on', s.music)
+  if (!s.url && !$('#findbar').hidden) closeFind() // halaman kosong: tidak ada yang dicari
+  $('#starBtn').classList.toggle('on', s.bookmarked)
+  $('#starBtn').title = s.bookmarked ? 'Remove bookmark (⌘D)' : 'Bookmark this page (⌘D)'
+  if (siteBtn.dataset.sec !== s.security) { siteBtn.dataset.sec = s.security; siteBtn.replaceChildren(iconEl(SEC_ICON[s.security])); siteBtn.className = 'site-btn ' + s.security }
+  // tema pixel selain Classic menentukan terang/gelap sendiri -> tombolnya nonaktif (tidak dobel)
+  const skinMode = s.skin && s.skin !== 'classic'
+  $('#themeBtn').disabled = skinMode
+  $('#themeBtn').title = skinMode ? `Light/dark is set by the ${SKINS.find(x => x[0] === s.skin)?.[1] || ''} theme. Switch to Classic in Settings › Theme to change it` : THEME_LABEL[s.theme] + ' (click to change)'
+  $('#count').textContent = s.tabs.length
+  renderPet(s)
+  requestAnimationFrame(sendLedges)
+  renderUpdate(s.update)
+  const catAnim = s.pet.out ? 'idle' : 'sleep'
+  if ($('#catBtn').dataset.anim !== catAnim) { $('#catBtn').dataset.anim = catAnim; $('#catBtn').replaceChildren(almiCanvas(catAnim, 24, 2)) }
+  $('#catBtn').classList.toggle('home', !s.pet.out)
+  // halaman awal: tidak ada tab, atau tab aktif masih kosong (tab baru)
+  renderLoadError(s.loadError)
+  const showStart = !s.url && !s.loadError
+  $('#empty').hidden = !showStart
+  // fokus ke kolom cari setiap kali pindah ke tab kosong (termasuk ⌘T dari tab kosong lain)
+  const activeId = s.tabs.find(t => t.active)?.id ?? 'none'
+  if (showStart && activeId !== startFocusedFor && document.activeElement !== url && !modalOpen) setTimeout(() => $('#startInput').focus(), 50)
+  startFocusedFor = showStart ? activeId : null
+  $('#startEngine').textContent = s.engineName
+  $('#startInput').placeholder = `Search ${s.engineName} or type a URL`
+  url.placeholder = `Search ${s.engineName} or type a URL`
+
+  // bangun ulang daftar hanya kalau berubah (angka blokir sering berubah -> jangan bikin tab berkedip)
+  const tabsKey = JSON.stringify([s.tabs, s.tabGroups])
+  if (tabsKey !== lastTabs) { lastTabs = tabsKey; renderTabs(s.tabs, s.tabGroups) }
+  const extKey = JSON.stringify([s.extensions, s.activeProfile])
+  if (extKey !== lastExt) { lastExt = extKey; renderExtensions(s) }
+  const profilesKey = JSON.stringify([s.profiles, s.activeProfile])
+  if (profilesKey !== lastProfiles) { lastProfiles = profilesKey; renderProfiles(s) }
+})
+
+let lastTabs, lastProfiles, lastExt, startFocusedFor = null
+
+// toolbar ekstensi yang di-pin: satu baris, scroll ke samping kalau banyak
+const actionsEl = $('#actions')
+function updateActionsFade() {
+  const { scrollLeft, scrollWidth, clientWidth } = actionsEl // rtl: scrollLeft 0 = paling kanan, negatif ke kiri
+  actionsEl.classList.toggle('fade-l', -scrollLeft + clientWidth < scrollWidth - 2)
+  actionsEl.classList.toggle('fade-r', scrollLeft < -2)
+}
+actionsEl.addEventListener('scroll', updateActionsFade)
+actionsEl.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return // trackpad geser samping: biarkan native
+  e.preventDefault()
+  actionsEl.scrollLeft -= e.deltaY // roda mouse vertikal -> geser samping (rtl: scroll ke bawah = ke kiri)
+}, { passive: false })
+addEventListener('resize', updateActionsFade)
+
+// jalankan ekstensi (popup / aksi). Library ekstensi butuh halaman web di tab aktif: di halaman awal Almac
+// (tab kosong) klik dulu gagal diam-diam ("Unable to get active tab") -> beri tahu user
+function runExt(id, r) {
+  if (!/^(https?|file):/.test(lastState?.url || '')) return toast('Open a website first: extensions work on the page in the current tab', 'ext')
+  browserAction.activate('persist:' + lastState.activeProfile, {
+    eventType: 'click', extensionId: id, tabId: -1, alignment: 'bottom right',
+    anchorRect: { x: r.left, y: r.top, width: r.width, height: r.height },
+  }).catch(e => toast('Extension could not open: ' + e.message.replace(/^.*Error: /, ''), 'warn'))
+}
+// ikon di toolbar juga lewat runExt (capture di host: jalan sebelum handler klik bawaan library)
+actionsEl.addEventListener('click', e => {
+  const b = e.composedPath().find(n => n.classList?.contains('action'))
+  if (!b) return
+  e.stopImmediatePropagation()
+  runExt(b.id, b.getBoundingClientRect())
+}, true)
+
+function renderExtensions(s) {
+  // toolbar: sembunyikan ikon ekstensi yang tidak di-pin (shadow DOM terbuka)
+  const list = $('#actions')
+  // browser-action-list shadow DOM: ekstensi di-render sebagai elemen dengan attribute [data-extension-id] atau id langsung
+  // Pakai ::slotted atau class .action — kita sembunyikan lewat CSS di dalam shadow DOM
+  const hidden = s.extensions.filter(e => !e.pinned).map(e => e.id)
+  let style = list.shadowRoot?.querySelector('style[data-pins]')
+  if (list.shadowRoot) {
+    if (!style) { style = document.createElement('style'); style.dataset.pins = ''; list.shadowRoot.append(style) }
+    // Coba dua format selector: beberapa versi electron-chrome-extensions pakai [data-extension-id], yang lain pakai langsung id
+    const hideRules = hidden.map(id => `[data-extension-id="${id}"], #${id}, [id="${id}"]`).join(',') 
+    style.textContent = (hidden.length ? `${hideRules}{display:none!important}` : '') + '.action{flex:none;width:28px;height:28px;border-radius:7px}'
+  }
+  list.classList.toggle('has', s.extensions.some(e => e.enabled && e.pinned))
+  requestAnimationFrame(updateActionsFade)
+}
+// daftar ekstensi untuk halaman almac://extensions
+function extRows(s) {
+  const partition = encodeURIComponent('persist:' + s.activeProfile)
+  return s.extensions.length ? s.extensions.map(e => {
+    const icon = el('img', { className: 'ico', src: `crx://extension-icon/${e.id}/32/2?tabId=-1&partition=${partition}`, onerror() { this.replaceWith(el('i', { className: 'ico', textContent: e.name[0] })) } })
+    const sw = el('button', { className: 'switch' + (e.enabled ? ' on' : ''), title: e.enabled ? 'Disable' : 'Enable', onclick: () => almac.cmd('extToggle', e.id) })
+    sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', e.enabled)
+    const btn = (icon, title, cmd, extra = '') => el('button', { className: 'mini ' + extra, title, onclick: () => cmd() }, iconEl(icon))
+    // klik ikon/nama = jalankan ekstensi (popup / aksi), juga untuk yang tidak di-pin
+    const run = el('button', {
+      type: 'button', className: 'ext-run', disabled: !e.enabled,
+      title: e.enabled ? 'Click to run ' + e.name : 'Enable it first to use',
+      onclick() { runExt(e.id, this.getBoundingClientRect()) },
+    }, icon, el('div', { className: 'meta' }, el('b', { textContent: e.name }), el('small', { textContent: 'v' + e.version + (e.unpacked ? ' · unpacked' : '') + (e.enabled ? ' · click to open' : ' · disabled') })))
+    return el('div', { className: 'ext' + (e.enabled ? '' : ' off') },
+      run,
+      e.enabled ? btn('pin', e.pinned ? 'Unpin from toolbar' : 'Pin to toolbar', () => almac.cmd('extPin', e.id), e.pinned ? 'on' : '') : '',
+      e.options ? btn('gear', 'Options', () => almac.cmd('extOptions', e.id)) : '',
+      e.unpacked && e.enabled ? btn('retry', 'Reload from folder', () => almac.cmd('extReload', e.id)) : '',
+      btn('trash', 'Remove', async () => { if (await confirmModal('Remove extension', `"${e.name}" will be uninstalled from this profile.`, 'Remove')) almac.cmd('extRemove', e.id) }, 'danger'),
+      sw)
+  }) : [el('p', { className: 'none', textContent: 'No extensions yet. Install them from the Chrome Web Store.' })]
+}
+const seen = new Set()
+// tab dipin: ubin favicon di atas daftar tab
+function pinnedTile(t) {
+  const tile = el('button', {
+    type: 'button', className: 'pin-tile' + (t.active ? ' active' : '') + (t.sleeping ? ' sleeping' : '') + (t.loading ? ' loading' : '') + (t.awake ? ' awake' : ''), title: t.title + '\n' + (t.url || '') + (t.awake ? '\n(always awake)' : ''),
+    onclick: () => almac.cmd('select', t.id),
+    oncontextmenu: e => {
+      e.preventDefault()
+      ctxMenu(e.clientX, e.clientY, [
+        { icon: 'pin', label: 'Unpin tab', onClick: () => almac.cmd('pinTab', t.id) },
+        { icon: 'retry', label: 'Back to pinned page', disabled: t.atPin, onClick: () => almac.cmd('pinReset', t.id) },
+        { icon: 'edit', label: 'Edit pinned tab…', onClick: () => editPinned(t) },
+        { icon: 'coffee', label: t.awake ? 'Let this tab sleep again' : 'Keep this tab always awake', onClick: () => almac.cmd('awakeTab', t.id) },
+        { icon: 'copy', label: 'Copy URL', onClick: () => almac.cmd('copyUrl', t.id) },
+        '-',
+        { icon: 'x', label: 'Close pinned tab', danger: true, onClick: () => almac.cmd('closePinned', t.id) },
+      ])
+    },
+  }, t.favicon ? el('img', { src: t.favicon, alt: '', onerror() { this.replaceWith(el('b', { textContent: (t.title || '?')[0].toUpperCase() })) } }) : el('b', { textContent: (t.title || '?')[0].toUpperCase() }), ...countBadge(t))
+  return tile
+}
+// counter notifikasi situs (Gmail, WhatsApp, ...) di tab-nya; -1 = ada yang baru tanpa angka
+const countBadge = t => t.count ? [el('b', { className: 'count pixel', textContent: t.count < 0 ? '' : t.count > 99 ? '99+' : t.count })] : []
+// grup tab: judul berwarna (klik = buka/tutup), anggota di bawahnya dengan garis warna grup
+const groupName = (g, n) => g.name || `${n} ${n === 1 ? 'tab' : 'tabs'}`
+function groupHead(gid, g, members) {
+  const next = WS_COLORS.filter(Boolean)[(WS_COLORS.filter(Boolean).indexOf(g.color) + 1) % (WS_COLORS.length - 1)]
+  return el('div', {
+    className: 'tg-head' + (g.collapsed ? ' collapsed' : ''), style: '--gc:' + g.color, title: g.collapsed ? 'Expand group' : 'Collapse group',
+    onclick: () => almac.cmd('tgUpdate', { gid, collapsed: !g.collapsed }),
+    oncontextmenu: e => {
+      e.preventDefault()
+      ctxMenu(e.clientX, e.clientY, [
+        { icon: 'edit', label: 'Rename group', onClick: async () => { const v = await promptModal('Rename group', 'Name', g.name); if (v !== null) almac.cmd('tgUpdate', { gid, name: v }) } },
+        { icon: 'palette', label: 'Change color', onClick: () => almac.cmd('tgUpdate', { gid, color: next }) },
+        '-',
+        { icon: 'layers', label: 'Ungroup', onClick: () => almac.cmd('tgUngroup', gid) },
+        { icon: 'x', label: 'Close group', danger: true, onClick: () => almac.cmd('tgClose', gid) },
+      ])
+    },
+  }, el('i', { className: 'tg-dot' }), el('span', { textContent: groupName(g, members.length) }), el('small', { textContent: g.collapsed ? members.length : '' }), iconEl('chevron'))
+}
+function renderTabs(tabs, groups = {}) {
+  const pinned = tabs.filter(t => t.pinned)
+  tabs = tabs.filter(t => !t.pinned)
+  const rows = [], done = new Set()
+  for (const t of tabs) {
+    const g = t.tg && groups[t.tg]
+    if (!g) { rows.push(tabRow(t)); continue }
+    if (done.has(t.tg)) continue
+    done.add(t.tg)
+    const members = tabs.filter(x => x.tg === t.tg)
+    rows.push(groupHead(t.tg, g, members), ...members.filter(m => !g.collapsed || m.active).map(m => tabRow(m, g)))
+  }
+  $('#tabs').replaceChildren(...(pinned.length ? [el('div', { className: 'pin-grid' }, ...pinned.map(pinnedTile))] : []), ...rows)
+  ;[...pinned, ...tabs].forEach(t => seen.add(t.id))
+
+  function tabRow(t, g) {
+    const fav = el('div', { className: 'fav' }, t.favicon
+      ? el('img', { src: t.favicon, onerror() { this.replaceWith(el('i')) } })
+      : el('i'))
+    const x = el('button', { className: 'x', title: 'Close (⌘W)', onclick: e => { e.stopPropagation(); almac.cmd('close', t.id) } }, iconEl('x'))
+    const cap = t.capturing ? [el('em', { className: 'cap', title: 'Using your camera or microphone (meeting): kept awake' }, iconEl('mic'))] : []
+    const audio = t.audible || t.muted ? [el('button', { className: 'audio' + (t.muted ? ' muted' : ''), title: t.muted ? 'Unmute tab' : 'Mute tab', onclick: e => { e.stopPropagation(); almac.cmd('muteTab', t.id) } }, iconEl(t.muted ? 'volume-x' : 'volume-2'))] : []
+    const otherGroups = Object.entries(groups).filter(([gid]) => gid !== t.tg && tabs.some(x => x.tg === gid))
+    const cont = t.container
+    return el('div', {
+      style: [g && '--gc:' + g.color, cont && '--cc:' + cont.color].filter(Boolean).join(';'),
+      draggable: true,
+      // seret tab ke Almi untuk menutupnya (dia memakannya)
+      ondragstart: e => { dragTab = t.id; e.dataTransfer.setData('text/plain', t.title); e.dataTransfer.effectAllowed = 'move'; almac.cmd('petFeed', t.id) },
+      ondragend: () => { dragTab = null; almac.cmd('petFeedEnd') },
+      // seret ke atas/bawah: garis penanda di atas/bawah tab tujuan, dilepas -> pindah ke situ
+      ondragover(e) {
+        if (!dragTab || dragTab === t.id) return
+        e.preventDefault()
+        const after = e.clientY - this.getBoundingClientRect().top > this.offsetHeight / 2
+        this.classList.toggle('drop-before', !after); this.classList.toggle('drop-after', after)
+      },
+      ondragleave() { this.classList.remove('drop-before', 'drop-after') },
+      ondrop(e) {
+        this.classList.remove('drop-before', 'drop-after')
+        if (!dragTab || dragTab === t.id) return
+        e.preventDefault()
+        almac.cmd('tabReorder', { id: dragTab, target: t.id, after: e.clientY - this.getBoundingClientRect().top > this.offsetHeight / 2 })
+      },
+      className: 'tab' + (t.active ? ' active' : '') + (t.sleeping ? ' sleeping' : '') + (t.loading ? ' loading' : '') + (g ? ' in-group' : '') + (cont ? ' in-container' : '') + (seen.has(t.id) ? '' : ' new'),
+      title: (cont ? `[${cont.name}] ` : '') + (t.sleeping ? t.url + '\n(sleeping, saving RAM)' : t.url),
+      onclick: () => almac.cmd('select', t.id),
+      oncontextmenu: e => {
+        e.preventDefault()
+        ctxMenu(e.clientX, e.clientY, [
+          { icon: 'pin', label: 'Pin tab (⌘⇧D)', disabled: !t.url, onClick: () => almac.cmd('pinTab', t.id) },
+          { icon: 'copy', label: 'Copy URL', onClick: () => almac.cmd('copyUrl', t.id) },
+          { icon: t.muted ? 'volume-2' : 'volume-x', label: t.muted ? 'Unmute tab' : 'Mute tab', disabled: t.sleeping, onClick: () => almac.cmd('muteTab', t.id) },
+          ...containerMenu(t),
+          '-',
+          t.tg ? { icon: 'layers', label: 'Remove from group', onClick: () => almac.cmd('tgRemove', t.id) } : { icon: 'layers', label: 'Add tab to new group', onClick: () => almac.cmd('tgNew', t.id) },
+          ...otherGroups.map(([gid, og]) => ({ icon: 'layers', label: 'Add to group: ' + groupName(og, tabs.filter(x => x.tg === gid).length), onClick: () => almac.cmd('tgAdd', { id: t.id, gid }) })),
+          '-',
+          ...(t.split
+            ? [{ icon: 'split', label: 'Exit split view', onClick: () => almac.cmd('unsplit', t.id) }]
+            : [{ icon: 'split', label: 'Split with new tab', onClick: () => almac.cmd('splitNew', t.id) },
+               ...lastState.tabs.filter(o => o.id !== t.id && !o.split).slice(0, 6).map(o => ({ icon: 'split', label: 'Split with: ' + o.title, onClick: () => almac.cmd('splitWith', { id: t.id, other: o.id }) }))]),
+          '-',
+          { icon: 'coffee', label: t.awake ? 'Let this tab sleep again' : 'Keep this tab always awake', onClick: () => almac.cmd('awakeTab', t.id) },
+          { icon: 'moon', label: 'Put this tab to sleep', disabled: t.active || t.sleeping, onClick: () => almac.cmd('sleepTab', t.id) },
+          { icon: 'moon', label: 'Put other tabs to sleep', onClick: () => almac.cmd('sleepOthers', t.id) },
+          { icon: 'retry', label: 'Reopen closed tab (⌘⇧T)', disabled: !lastState.canReopen, onClick: () => almac.cmd('reopenTab') },
+          { icon: 'x', label: 'Close tab', danger: true, onClick: () => almac.cmd('close', t.id) },
+        ])
+      },
+    }, fav, el('span', { textContent: t.title }), ...(cont ? [el('em', { className: 'cont-tag', textContent: cont.name })] : []),
+      ...(t.code ? [el('b', { className: 'code ' + codeClass(+t.code), textContent: t.code, title: t.codeTitle })] : []), ...countBadge(t), ...cap, ...(t.awake ? [el('em', { className: 'awake', title: 'Always awake: never put to sleep or closed automatically' }, iconEl('coffee'))] : []), ...audio, ...(t.split ? [el('span', { className: 'split-mark', title: 'Split view' }, iconEl('split'))] : []), ...(t.sleeping ? [el('em', { className: 'zz', textContent: 'zz' })] : []), x)
+  }
+}
+
+// container (seperti Firefox): buka ulang tab di container lain / tab sekali pakai
+function containerMenu(t) {
+  const prof = lastState.profiles.find(p => p.id === lastState.activeProfile)
+  if (prof.ephemeral || !t.url) return []
+  const cur = t.container?.id
+  return ['-',
+    ...(cur ? [{ icon: 'layers', label: 'Reopen without container', onClick: () => almac.cmd('reopenIn', { id: t.id, container: null }) }] : []),
+    ...(prof.containers || []).filter(c => c.id !== cur).map(c => ({ icon: 'layers', label: 'Reopen in ' + c.name, onClick: () => almac.cmd('reopenIn', { id: t.id, container: c.id }) })),
+    { icon: 'private', label: 'Reopen in disposable tab', disabled: !!t.container?.temp, onClick: () => almac.cmd('reopenIn', { id: t.id, container: 'tmp' }) },
+  ]
+}
+// klik kanan tombol + : tab baru di container / sekali pakai
+document.querySelector('.nav [data-cmd=newTab]').addEventListener('contextmenu', e => {
+  e.preventDefault()
+  const prof = lastState.profiles.find(p => p.id === lastState.activeProfile)
+  ctxMenu(e.clientX, e.clientY, [
+    { icon: 'plus', label: 'New tab (⌘T)', onClick: () => almac.cmd('newTab') },
+    { icon: 'private', label: 'New disposable tab (⌘⌥N)', onClick: () => almac.cmd('openDisposable') },
+    ...(prof.ephemeral ? [] : [...(prof.containers?.length ? ['-'] : []), ...(prof.containers || []).map(c => ({ icon: 'layers', label: 'New tab in ' + c.name, onClick: () => almac.cmd('newTabIn', c.id) })),
+      '-', { icon: 'gear', label: 'Manage containers…', onClick: () => openPage('settings/profile') }]),
+  ])
+})
+
+let dragTab = null // id tab yang sedang diseret (urutkan tab)
+function editProfile(p) {
+  const draft = { name: p.name, color: p.color, icon: p.icon || '', tempAfter: p.tempAfter || 0, closeAfter: p.closeAfter ?? 168 }
+  const preview = el('div', { className: 'icon-preview', title: 'Click to play animation' })
+  const setPreview = play => {
+    preview.replaceChildren(draft.icon ? wsIcon(draft.icon) : el('span', { className: 'wsi letter', textContent: (draft.name.trim()[0] || '?').toUpperCase() }))
+    preview.style.setProperty('--c', draft.color)
+    if (play) { preview.classList.remove('bump'); void preview.offsetWidth; preview.classList.add('bump'); playIcon(preview.firstChild) }
+  }
+  preview.onclick = () => setPreview(true)
+  const name = el('input', { className: 'field', value: draft.name, maxLength: 24, oninput: () => { draft.name = name.value; if (!draft.icon) setPreview() } })
+  const [search, grid] = iconPicker(draft, () => setPreview(true))
+  const custom = el('input', { type: 'color', className: 'pick-color', value: draft.color, title: 'Custom color' })
+  const colors = el('div', { className: 'picker' }, ...WS_COLORS.filter(Boolean).map(c => {
+    const b = el('button', { type: 'button', className: 'pick swatch' + (c === draft.color ? ' on' : ''), title: c, onclick() {
+      draft.color = c; colors.querySelectorAll('.pick').forEach(x => x.classList.toggle('on', x === this)); custom.classList.remove('on'); setPreview()
+    } })
+    b.style.setProperty('--c', c)
+    return b
+  }), custom)
+  custom.oninput = () => { draft.color = custom.value; colors.querySelectorAll('.pick').forEach(x => x.classList.remove('on')); custom.classList.add('on'); setPreview() }
+  if (!WS_COLORS.includes(draft.color)) custom.classList.add('on')
+  const tempSeg = el('div', { className: 'seg' }, ...[[0, 'Off'], [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour']].map(([v, t]) => el('button', {
+    type: 'button', className: v === draft.tempAfter ? 'on ask' : '', textContent: v ? 'Close after ' + t : t,
+    onclick() { draft.tempAfter = v; tempSeg.querySelectorAll('button').forEach(b => b.className = b === this ? 'on ask' : '') },
+  })))
+  const closeSeg = el('div', { className: 'seg' }, ...[[0, 'Never'], [1, '1 hour'], [6, '6 hours'], [12, '12 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days'], [720, '30 days']].map(([v, t]) => el('button', {
+    type: 'button', className: v === draft.closeAfter ? 'on ask' : '', textContent: t,
+    onclick() { draft.closeAfter = v; closeSeg.querySelectorAll('button').forEach(b => b.className = b === this ? 'on ask' : '') },
+  })))
+  setPreview()
+  openModal('Edit profile', [
+    el('div', { className: 'preview-row' }, preview, el('label', { className: 'row' }, el('span', { textContent: 'Name' }), name)),
+    el('div', { className: 'row' }, el('span', { textContent: 'Color' }), colors),
+    el('div', { className: 'row' }, el('span', { textContent: 'Icon (optional, replaces the letter)' }), search, grid),
+    ...(p.ephemeral ? [] : [el('div', { className: 'row' }, el('span', { textContent: 'Temporary mode' }), tempSeg,
+      el('p', { className: 'modal-text', style: 'font-size:11px', textContent: 'Tabs you stop using close by themselves, no history is kept and tabs are not restored after a restart (logins stay). Pinned tabs, meetings and music are never closed.' })),
+      el('div', { className: 'row' }, el('span', { textContent: 'Auto-close unused tabs after' }), closeSeg,
+        el('p', { className: 'modal-text', style: 'font-size:11px', textContent: 'Tabs you rarely open (or opened only once) close after this time unused. Tabs you open often get 3× longer. Pinned, grouped and split tabs, meetings and music are never closed. ⌘⇧T reopens a closed tab.' }))]),
+  ], [
+    { label: 'Cancel' },
+    { label: 'Save', primary: true, onClick: () => almac.cmd('profileUpdate', { id: p.id, ...draft }) },
+  ])
+}
+
+lazy('settings', 'settingsPage')
+$('#settingsBtn').addEventListener('click', () => openPage('settings'))
+
+// ---- halaman awal Almac (tidak ada tab / tab baru) ----
+$('#startForm').addEventListener('submit', e => e.preventDefault()) // Enter ditangani attachSuggest
+attachSuggest($('#startInput'), $('#startSuggest'))
+$('#startEngine').addEventListener('click', () => openPage('settings'))
+
+function renderProfiles(s) {
+  $('#profiles').replaceChildren(
+    ...s.profiles.map(p => {
+      const b = el('button', {
+        className: 'avatar' + (p.id === s.activeProfile ? ' active' : ''),
+        title: p.name + ' — right-click to edit',
+        onclick: () => almac.cmd('switchProfile', p.id),
+        oncontextmenu: e => {
+          e.preventDefault()
+          if (p.ephemeral) return ctxMenu(e.clientX, e.clientY, [{ icon: 'x', label: 'Close private session (delete all its data)', danger: true, onClick: () => almac.cmd('closePrivate') }])
+          ctxMenu(e.clientX, e.clientY, [
+            { icon: 'edit', label: 'Edit profile…', onClick: () => editProfile(p) },
+            '-',
+            { icon: 'trash', label: 'Delete profile…', danger: true, disabled: s.profiles.length < 2, onClick: async () => {
+              if (await confirmModal('Delete profile', `Profile "${p.name}" and its logins, tabs, history, bookmarks, and extensions will be deleted.`)) almac.cmd('removeProfile', p.id)
+            } },
+          ])
+        },
+      }, ...(p.icon && ICON_SET[p.icon] ? [wsIcon(p.icon)] : [p.name[0].toUpperCase()]))
+      b.style.setProperty('--c', p.color)
+      return b
+    }),
+    el('button', {
+      className: 'avatar add', title: 'Add profile (Google sign-in) — right-click: private tab',
+      onclick: () => { $('#newProfile').classList.toggle('open'); $('#pname').focus() },
+      oncontextmenu: e => { e.preventDefault(); ctxMenu(e.clientX, e.clientY, [{ icon: 'private', label: 'New private tab (⌘⇧N)', onClick: () => almac.cmd('openPrivate') }]) },
+    }, iconEl('plus')),
+  )
+}
+
+// ---- tab crash & HTTPS-Only ----
+almac.onTabCrashed(async ({ id, title }) => {
+  if (await confirmModal('Tab crashed', `"${title}" stopped working (out of memory or a page bug).`, 'Reload')) almac.cmd('reloadTab', id)
+})
+
+// ---- command palette (⌘K): tab, bookmark, history, perintah ----
+const PALETTE_CMDS = [
+  ['New tab', 'plus', () => almac.cmd('newTab'), '⌘T'],
+  ['Reopen closed tab', 'retry', () => almac.cmd('reopenTab'), '⌘⇧T'],
+  ['Pin / unpin tab', 'pin', () => almac.cmd('pinTab'), '⌘⇧D'],
+  ['New private (incognito) tab', 'private', () => almac.cmd('openPrivate'), '⌘⇧N'],
+  ['New disposable tab', 'private', () => almac.cmd('openDisposable'), '⌘⌥N'],
+  ['Site info & certificate', 'lock', () => setTimeout(openSiteInfo, 80)],
+  ['Request log', 'list', () => setTimeout(openRequestLog, 80), '⌘⌥L'],
+  ['Device notes', 'cpu', () => setTimeout(openDevices, 80)],
+  ['Containers', 'layers', () => openPage('settings/profile')],
+  ['Proxy settings', 'shield', () => openPage('settings/dns')],
+  ['Picture in picture', 'tv', () => almac.cmd('pip'), '⌘⌥P'],
+  ['Start focus (25 min)', 'target', () => almac.cmd('focusStart', 25)],
+  ['Stop focus', 'cancel', () => almac.cmd('focusStop')],
+  ['Weekly stats', 'chart-line', () => setTimeout(openStats, 80)],
+  ["Almi's house", 'cat', () => setTimeout(openHouse, 80)],
+  ['Settings', 'gear', () => openPage('settings'), '⌘,'],
+  ['History', 'clock', () => openPage('history'), '⌘Y'],
+  ['Bookmarks', 'star', () => openPage('bookmarks'), '⌘⌥B'],
+  ['Downloads', 'file', () => openPage('downloads'), '⌘J'],
+  ['Extensions', 'ext', () => openPage('extensions')],
+  ['Toggle sidebar', 'split', () => almac.cmd('sidebarToggle'), '⌘⇧S'],
+  ['Keyboard shortcuts', 'keyboard', () => setTimeout(openShortcuts, 80), '⌘/'],
+  ['Reader mode', 'book-open', () => almac.cmd('reader'), '⌘⌥R'],
+  ['Translate page', 'languages', () => almac.cmd('translate')],
+  ['Boost this site', 'rocket', () => setTimeout(openBoost, 80), '⌘⌥K'],
+  ['Zap element', 'mouse-pointer-click', () => almac.cmd('boostZap'), '⌘⌥Z'],
+  ['Mute / unmute tab', 'volume-x', () => almac.cmd('muteTab')],
+  ['Save page as', 'save', () => almac.cmd('savePage'), '⌘S'],
+  ['Print', 'file', () => almac.cmd('print'), '⌘P'],
+  ['Developer tools', 'code', () => almac.cmd('devtools'), '⌘⌥I'],
+  ['JavaScript console', 'terminal', () => almac.cmd('devConsole'), '⌘⌥J'],
+  ['Inspect element', 'code', () => almac.cmd('devInspect'), '⌘⌥C'],
+  ['View page source', 'code', () => almac.cmd('viewSource'), '⌘⌥U'],
+  ['Load unpacked extension', 'folderOpen', () => almac.cmd('extLoadUnpacked')],
+  ['Back up data', 'archive', () => almac.cmd('backup')],
+  ['Restore backup', 'upload', () => almac.cmd('restore')],
+  ['Toggle bookmark bar', 'bookmark', () => almac.cmd('bookmarkBarToggle'), '⌘⇧B'],
+  ['Change light / dark mode', 'dark', () => almac.cmd('theme')],
+  ['Pixel themes (horror, pastel, gaming…)', 'palette', () => openPage('settings/general')],
+  ['Radio widget', 'radio', () => almac.cmd('music'), '⌘⇧M'],
+  ['Passwords', 'key', () => setTimeout(openPasswords, 80), '⌘⇧P'],
+  ['Lock passwords', 'lock', () => almac.cmd('pwLock')],
+  ['Check for updates', 'retry', () => { almac.cmd('updateCheck'); setTimeout(openUpdate, 80) }],
+  ["What's new", 'sparkles', () => setTimeout(() => almac.cmd('whatsNew'), 80)],
+  ...(MAC ? [['Find password in Keychain', 'external', () => almac.cmd('passwords')]] : []),
+  ['Import from Chrome/Brave', 'download', () => setTimeout(openImport, 80)],
+  ['Chrome Web Store', 'ext', () => almac.cmd('webStore')],
+]
+// ---- tools cepat (⌘K): ketik awalan ("dns example.com"), atau paste token JWT langsung ----
+const TOOLS = [
+  ['jwt', 'Decode JWT', 'key', 'jwt eyJhbGci…'],
+  ['b64', 'Base64 encode / decode', 'code', 'b64 text'],
+  ['url', 'URL encode / decode', 'link', 'url text'],
+  ['hash', 'Hash: MD5, SHA-1, SHA-256, SHA-512', 'hash', 'hash text'],
+  ['dns', 'DNS lookup', 'network', 'dns example.com'],
+  ['whois', 'WHOIS lookup', 'search', 'whois example.com'],
+  ['ip', 'My public IP', 'globe', 'ip'],
+]
+const TOOL_RE = /^(jwt|b64|base64|url|hash|dns|whois|ip)(?:\s+([\s\S]*)|$)/i
+const JWT_RE = /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/
+// base64 & base64url -> teks UTF-8 (gagal kalau hasilnya bukan teks)
+const b64dec = s => {
+  s = s.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/')
+  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0)))
+}
+const b64enc = s => { let bin = ''; for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b); return btoa(bin) }
+const relTime = ms => {
+  const d = ms - Date.now(), a = Math.abs(d), [unit, name] = a < 3.6e6 ? [6e4, 'min'] : a < 864e5 ? [3.6e6, 'h'] : [864e5, 'days']
+  const n = Math.round(a / unit)
+  return d < 0 ? `${n} ${name} ago` : `in ${n} ${name}`
+}
+// JWT: header & payload saja; tanda tangan TIDAK diverifikasi (butuh kunci server)
+function decodeJwt(token) {
+  const [h, p] = token.split('.')
+  const header = JSON.parse(b64dec(h)), payload = JSON.parse(b64dec(p))
+  const times = ['exp', 'iat', 'nbf'].filter(k => typeof payload[k] === 'number')
+    .map(k => `${k.padEnd(4)} ${new Date(payload[k] * 1000).toLocaleString('en-GB')} (${relTime(payload[k] * 1000)})`)
+  const expired = typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()
+  return {
+    summary: [header.alg, payload.sub && 'sub ' + payload.sub, typeof payload.exp === 'number' && (expired ? 'EXPIRED' : 'expires ' + relTime(payload.exp * 1000))].filter(Boolean).join(' · '),
+    text: `HEADER\n${JSON.stringify(header, null, 2)}\n\nPAYLOAD\n${JSON.stringify(payload, null, 2)}\n\n${times.join('\n')}${expired ? '\n\n⚠ Token has EXPIRED' : ''}\n\nSignature: not verified (needs the server key)`,
+  }
+}
+const copyText = (text, msg) => { navigator.clipboard.writeText(text); toast(msg, 'copy') }
+function toolResult(title, text) {
+  openModal(title, el('pre', { className: 'tool-out', textContent: text }), [
+    { label: 'Copy', onClick: () => { copyText(text, 'Copied'); return false } }, { label: 'Done', primary: true }])
+}
+async function runTool(kind, arg, title) {
+  toast(title + '…', 'search')
+  const r = await askErr('tool', { kind, arg })
+  toolResult(title + (arg ? ' · ' + arg : ''), r?.error ? 'Failed: ' + r.error : r)
+}
+// hasil tool untuk teks di palette; [] = bukan tool
+async function toolItems(q) {
+  const m = TOOL_RE.exec(q)
+  const name = m ? m[1].toLowerCase().replace('base64', 'b64') : JWT_RE.test(q) ? 'jwt' : null
+  if (!name) return []
+  const arg = m ? (m[2] || '').trim() : q
+  const [, label, icon] = TOOLS.find(t => t[0] === name)
+  if (!arg && name !== 'ip') return [{ icon, text: label, sub: `type after "${name} "`, keep: true, run() {} }]
+  const copyItem = (what, v) => ({ icon, text: v.length > 90 ? v.slice(0, 90) + '…' : v, sub: what + ' · ↩ copy', run: () => copyText(v, what + ' copied') })
+  if (name === 'jwt') {
+    try { const r = decodeJwt(arg); return [{ icon, text: 'Decode JWT', sub: r.summary, run: () => setTimeout(() => toolResult('JWT', r.text), 80) }] }
+    catch { return [{ icon, text: 'Not a valid JWT', keep: true, run() {} }] }
+  }
+  if (name === 'b64') { const out = []; try { out.push(copyItem('Base64 decoded', b64dec(arg))) } catch {} return [...out, copyItem('Base64 encoded', b64enc(arg))] }
+  if (name === 'url') { const out = []; try { const d = decodeURIComponent(arg.replace(/\+/g, ' ')); if (d !== arg) out.push(copyItem('URL decoded', d)) } catch {} return [...out, copyItem('URL encoded', encodeURIComponent(arg))] }
+  if (name === 'hash') return Object.entries(await almac.ask('tool', { kind: 'hash', arg })).map(([k, v]) => copyItem(k.toUpperCase(), v))
+  return [{ icon, text: label + (arg ? ': ' + arg : ''), sub: '↩ run', run: () => setTimeout(() => runTool(name, arg, label), 80) }]
+}
+
+async function openPalette() {
+  if (modalOpen) closeModal()
+  const tabs = await almac.ask('allTabs')
+  const input = el('input', { className: 'field', placeholder: 'Search tabs, bookmarks, history, commands…', autocomplete: 'off', spellcheck: false })
+  const list = el('div', { className: 'palette-list' })
+  let items = [], idx = 0, seq = 0
+  const run = it => { if (it.keep) return it.run(); closeModal(); it.run() }
+  const draw = () => {
+    list.replaceChildren(...items.map((it, i) => el('div', { className: 'sug' + (i === idx ? ' sel' : ''), onmousedown: e => { e.preventDefault(); run(it) } },
+      iconEl(it.icon), el('span', { textContent: it.text }), it.sub ? el('small', { textContent: it.sub }) : '')))
+    list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' })
+  }
+  const update = async () => {
+    const q = input.value.trim(), lq = q.toLowerCase(), my = ++seq
+    const has = t => t.toLowerCase().includes(lq)
+    const toolCmds = TOOLS.map(([name, text, icon, hint]) => ({ icon, text: 'Tool: ' + text, sub: hint, keep: true, run: () => { input.value = name + ' '; input.focus(); update() } }))
+    // Rust version only (Electron sends no adblockPaused): pause blocking on the current site when it breaks
+    const siteCmds = lastState && 'adblockPaused' in lastState ? [{ icon: 'shield', text: 'Pause / resume ad blocker on this site', run: () => almac.cmd('adblockSite') }, { icon: 'file', text: 'Screenshot page to clipboard', sub: '⌘⇧2', run: () => almac.cmd('screenshot') }] : []
+    const cmds = [...PALETTE_CMDS.map(([text, icon, fn, key]) => ({ icon, text, sub: key, run: fn })), ...siteCmds, ...toolCmds].filter(c => !lq || has(c.text))
+    // tool: hasil langsung di atas. Teksnya (token, secret) tidak dikirim ke saran mesin pencari.
+    const tools = q ? await toolItems(q).catch(() => []) : []
+    if (my !== seq) return
+    // awalan tool juga kata biasa ("url shortener"): pencarian tetap bisa dipilih (panah bawah), tanpa saran otomatis.
+    // JWT yang di-paste tidak ditawarkan untuk dicari (token jangan sampai terkirim ke mesin pencari).
+    if (tools.length) {
+      items = TOOL_RE.test(q) ? [...tools, { icon: 'search', text: q, sub: 'Search ' + lastState.engineName, run: () => almac.cmd('navigate', q) }] : tools
+      idx = 0; return draw()
+    }
+    const tabItems = tabs.filter(t => !lq || has(t.title + ' ' + (t.url || ''))).slice(0, 8).map(t => ({ icon: 'layout-grid', text: t.title, sub: 'Tab', run: () => almac.cmd('select', t.id) }))
+    items = q ? [...tabItems, ...cmds.slice(0, 5)] : [...tabItems.slice(0, 5), ...cmds]
+    if (q) {
+      const r = await almac.ask('suggest', q)
+      if (my !== seq) return
+      items.push(
+        ...r.bookmarks.map(b => ({ icon: 'star', text: b.title || b.url, sub: host(b.url), run: () => almac.cmd('navigate', b.url) })),
+        ...r.history.map(h => ({ icon: 'clock', text: h.title || h.url, sub: host(h.url), run: () => almac.cmd('navigate', h.url) })),
+        { icon: looksUrl(q) ? 'globe' : 'search', text: q, sub: looksUrl(q) ? 'Open' : 'Search ' + lastState.engineName, run: () => almac.cmd('navigate', q) })
+    }
+    idx = 0
+    draw()
+  }
+  input.addEventListener('input', update)
+  input.addEventListener('keydown', e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) { e.preventDefault(); idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; draw() }
+    if (e.key === 'Enter') { e.preventDefault(); if (items[idx]) run(items[idx]) }
+  })
+  await openModal('Command palette', [input, list], [])
+  update()
+}
+almac.onOpenPalette(openPalette)
+
+// ---- badge mode fokus (Almi sendiri ada di jendela pet: ui/pet.html) ----
+function renderPet(s) {
+  const left = s.focusUntil ? Math.ceil((s.focusUntil - Date.now()) / 60000) : 0
+  $('#focusBadge').hidden = !left
+  $('#focusBadge').textContent = left + 'm'
+  $('#focusBadge').title = 'Focus mode — click to manage'
+}
+$('#focusBadge').addEventListener('click', () => openPage('settings/focus'))
+$('#profBadge').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect()
+  ctxMenu(r.left, r.bottom + 4, [
+    ...lastState.profiles.map(p => ({ icon: p.id === lastState.activeProfile ? 'check' : p.ephemeral ? 'private' : 'user', label: p.name, onClick: () => almac.cmd('switchProfile', p.id) })),
+    '-', { icon: 'edit', label: 'Edit this profile…', onClick: () => editProfile(lastState.profiles.find(p => p.id === lastState.activeProfile)) },
+  ])
+})
+
+lazy('stats', 'openStats')
+almac.onOpenStats(openStats)
+
+// ---- Almac Passwords ----
+// brankas terenkripsi (AES-256-GCM, master password) seperti Almac Remote; UI tidak pernah menyimpan password,
+// hanya meminta ke main saat ditampilkan/disalin
+const askErr = async (type, arg) => { try { return await almac.ask(type, arg) } catch (e) { return { error: e.message.replace(/^Error invoking remote method 'ask': (Error: )?/, '') } } }
+const pwField = (placeholder, value = '') => el('input', { className: 'field', type: 'password', placeholder, value, autocomplete: 'off', spellcheck: false })
+const pwEye = pw => el('button', { type: 'button', className: 'mini', title: 'Show / hide password', onclick() { pw.type = pw.type === 'password' ? 'text' : 'password'; this.replaceChildren(iconEl(pw.type === 'text' ? 'eye-off' : 'eye')) } }, iconEl('eye'))
+
+// setup / buka kunci; resolve true kalau brankas terbuka
+function pwUnlockModal(reason = '') {
+  return new Promise(resolve => {
+    let ok = false
+    const s = lastState.pw
+    const err = el('p', { className: 'modal-text error' })
+    const finish = () => { ok = true; closeModal() }
+    if (!s.setup) {
+      const a = pwField('Master password (min. 8 characters)'), b = pwField('Repeat master password')
+      openModal('Set up Almac Passwords', [
+        el('p', { className: 'modal-text', textContent: (reason ? reason + ' ' : '') + 'Your passwords are encrypted on this Mac with AES-256-GCM using a key derived from your master password. Nobody, including Almac, can recover it if you forget it.' }),
+        a, b, err,
+      ], [{ label: 'Cancel' }, { label: 'Create', primary: true, onClick: () => {
+        if (a.value.length < 8) { err.textContent = 'Use at least 8 characters.'; return false }
+        if (a.value !== b.value) { err.textContent = 'Passwords do not match.'; return false }
+        askErr('pwSetup', a.value).then(r => r?.error ? (err.textContent = r.error) : finish())
+        return false
+      } }], () => resolve(ok))
+      return
+    }
+    const pw = pwField('Master password')
+    const touch = s.touchId ? el('button', { type: 'button', onclick: async () => { if (await almac.ask('pwUnlockTouch')) finish(); else err.textContent = 'Touch ID failed. Use your master password.' } }, iconEl('user'), 'Touch ID') : ''
+    openModal('Unlock Almac Passwords', [
+      ...(reason ? [el('p', { className: 'modal-text', textContent: reason })] : []),
+      el('div', { className: 'inline' }, pw, touch), err,
+    ], [{ label: 'Cancel' }, { label: 'Unlock', primary: true, onClick: () => {
+      err.textContent = 'Checking…'
+      almac.ask('pwUnlock', pw.value).then(r => { if (r) finish(); else { err.textContent = 'Wrong master password.'; pw.select() } })
+      return false
+    } }], () => resolve(ok))
+    if (s.touchId) touch.click() // langsung tawarkan Touch ID seperti Keychain
+  })
+}
+const pwReady = async reason => lastState.pw.unlocked || await pwUnlockModal(reason)
+
+lazy('passwords', 'openPasswords', 'openDevices', 'passwordTable', 'passwordSettings', 'exportPasswords', 'editPassword')
+
+// tawaran simpan setelah login (main menunggu halaman pindah dulu)
+almac.onPwSave(async ({ id, host, username, password, update }) => {
+  let deferred = false // Simpan/Jangan pernah: jawaban dikirim setelah brankas terbuka
+  const user = el('input', { className: 'field', placeholder: 'Username or email', value: username || '', autocomplete: 'off', spellcheck: false })
+  const pw = pwField('Password', password)
+  const answer = async action => {
+    const send = () => almac.ask('pwAnswer', { id, action, username: user.value, password: pw.value })
+    let r = action === 'skip' ? await send() : await pwReady() ? await send() : await almac.ask('pwAnswer', { id, action: 'skip' })
+    if (r === 'locked' && await pwUnlockModal()) r = await send() // terkunci otomatis di antara dua langkah
+    if (r === true && action === 'save') toast(update ? 'Password updated' : 'Password saved', 'key')
+    else if (r === 'locked') toast('Password not saved: Almac Passwords is locked', 'warn')
+  }
+  openModal(update ? 'Update password?' : 'Save password?', [
+    el('p', { className: 'modal-text' }, el('b', { textContent: host })),
+    el('label', { className: 'row' }, el('span', { textContent: 'Username' }), user),
+    el('div', { className: 'row' }, el('span', { textContent: 'Password' }), el('div', { className: 'inline' }, pw, pwEye(pw))),
+    el('p', { className: 'modal-text', textContent: lastState.pw.unlocked ? 'Stored encrypted in Almac Passwords.' : lastState.pw.setup ? 'You will be asked for your master password.' : 'You will set up a master password first.' }),
+  ], [
+    { label: 'Never for this site', onClick: () => { deferred = true; closeModal(); setTimeout(() => answer('never'), 80); return false } },
+    { label: 'Not now' },
+    { label: update ? 'Update' : 'Save', primary: true, onClick: () => {
+      if (!pw.value) return false
+      deferred = true; closeModal(); setTimeout(() => answer('save'), 80); return false
+    } },
+  ], () => { if (!deferred) answer('skip') })
+})
+almac.onPwUnlock(() => pwUnlockModal())
+almac.onOpenPasswords(() => openPasswords())
+$('#pwBtn').addEventListener('click', () => openPasswords())
+
+// ---- halaman error (pengganti layar putih): sertifikat tidak valid, situs tanpa HTTPS, jaringan ----
+let errKey = ''
+function renderLoadError(e) {
+  $('#errPage').hidden = !e
+  const key = JSON.stringify(e)
+  if (!e || key === errKey) return
+  errKey = key
+  const btn = (label, cmd, cls = '') => el('button', { type: 'button', className: cls, textContent: label, onclick: () => almac.cmd(cmd) })
+  const unsafe = (label, cmd) => { // dua langkah, supaya tidak terklik tanpa sengaja
+    const b = el('button', { type: 'button', className: 'danger', textContent: label })
+    b.onclick = () => { if (b.dataset.armed) almac.cmd(cmd); else { b.dataset.armed = '1'; b.textContent = 'Click again to continue' } }
+    return b
+  }
+  // sertifikat: bisa diingat permanen (terikat fingerprint); default dicentang untuk perangkat internal (IP, nas, *.lan)
+  const remember = el('input', { type: 'checkbox', checked: !!e.internal && !e.changed })
+  const certGo = unsafe(`Proceed to ${e.host} (unsafe)`, 'certProceed')
+  certGo.onclick = () => { if (certGo.dataset.armed) almac.cmd('certProceed', remember.checked); else { certGo.dataset.armed = '1'; certGo.textContent = 'Click again to continue' } }
+  const T = {
+    cert: [e.changed ? 'This certificate has changed' : 'Your connection is not private',
+      e.changed ? `${e.host} now shows a different certificate from the one you trusted. If you did not replace it yourself, someone may be intercepting the connection.`
+        : `${e.host}: ${e.text || ''}${e.issuer ? ' Issued by ' + e.issuer + '.' : ''} Someone could be trying to steal your passwords or data.`,
+      [btn('Back to safety', 'errBack', 'primary'), certGo, el('label', { className: 'check err-remember' }, remember, el('span', { textContent: 'Remember this certificate for ' + e.host }))]],
+    lookalike: ['Is this the site you want?', e.target ? `${e.shown} looks like ${e.target}. Fake sites copy well-known names to steal passwords and money.`
+        : `${e.shown} uses letters from another alphabet that look like normal letters. Fake sites use this to imitate real ones.`,
+      [...(e.target ? [btn('Go to ' + e.target, 'lookalikeGo', 'primary')] : [btn('Go back', 'errBack', 'primary')]), unsafe(`Continue to ${e.shown}`, 'lookalikeProceed')]],
+    https: ['This site has no secure connection', `${e.host} does not support HTTPS. Anything you send there (passwords, messages) can be read by others on the network.`,
+      [btn('Go back', 'errBack', 'primary'), unsafe('Open insecure version (http)', 'httpProceed')]],
+    http: ["This page isn't working", `${e.host || 'This site'} returned an error and sent no content. Try again later.`,
+      [btn('Try again', 'errRetry', 'primary'), btn('Go back', 'errBack')]],
+    net: ["Can't reach this page", e.dns ? `${e.host} could not be found using DNS-over-HTTPS. Company networks and VPNs often need the system DNS.` : `${e.host || 'This page'} did not load. Check your connection or try again.`,
+      [btn('Try again', 'errRetry', 'primary'), ...(e.dns ? [btn('Use system DNS', 'useSystemDns')] : []), btn('Go back', 'errBack')]],
+  }[e.kind]
+  $('#errTitle').textContent = T[0]
+  $('#errText').textContent = T[1]
+  $('#errCode').textContent = e.kind === 'lookalike' ? e.host : e.code || ''
+  $('#errActions').replaceChildren(...T[2])
+  const ctx = $('#errCat').getContext('2d')
+  const draw = () => { ctx.clearRect(0, 0, 192, 192); almiDraw(ctx, ALMI.anims[e.kind === 'net' ? 'look' : 'alert'][0], 0, 0, 192) }
+  almiImg.complete ? draw() : almiImg.addEventListener('load', draw, { once: true })
+}
+
+// ---- catatan rilis: markdown sederhana (judul, poin, **tebal**, `kode`, blok kode) -> DOM lewat textContent (aman) ----
+function mdBlocks(md) {
+  const out = []
+  let list = null, code = null
+  const inline = text => {
+    const parts = [], re = /(\*\*[^*]+\*\*|`[^`]+`)/g
+    let i = 0, m
+    while ((m = re.exec(text))) {
+      if (m.index > i) parts.push(text.slice(i, m.index))
+      parts.push(m[0][0] === '*' ? el('b', { textContent: m[0].slice(2, -2) }) : el('code', { textContent: m[0].slice(1, -1) }))
+      i = re.lastIndex
+    }
+    parts.push(text.slice(i))
+    return parts
+  }
+  for (const line of md.replace(/\r/g, '').split('\n')) {
+    if (code) { if (line.startsWith('```')) { out.push(el('pre', { textContent: code.join('\n') })); code = null } else code.push(line); continue }
+    if (line.startsWith('```')) { code = []; list = null; continue }
+    const h = /^#{1,4}\s+(.*)/.exec(line), li = /^\s*[-*]\s+(.*)/.exec(line)
+    if (h) { list = null; out.push(el('h3', {}, ...inline(h[1]))) }
+    else if (li) { if (!list) out.push(list = el('ul')); list.append(el('li', {}, ...inline(li[1]))) }
+    else if (line.trim()) { list = null; out.push(el('p', {}, ...inline(line))) }
+    else list = null
+  }
+  return out
+}
+// catatan dari GitHub: buang bagian cara install/update & baris tanda tangan, sama dengan "What's new"
+const releaseNotes = md => mdBlocks(md.split(/^##\s+(?:Install|Update)\b/m)[0].replace(/^.*Generated with \[Claude Code\].*$/m, '').trim())
+
+// ---- "What's new": muncul sekali setelah update (main), bisa dibuka lagi dari menu / ⌘K ----
+almac.onWhatsNew(async ({ version, notes }) => {
+  await openModal(`What's new in v${version}`, [
+    el('div', { className: 'stats-hero' }, almiCanvas('happy', 64, 4), el('p', { className: 'modal-text', textContent: `Almac Browruster was updated to v${version}. Here is what changed.` })),
+    el('div', { className: 'whats-new' }, ...(notes ? mdBlocks(notes) : [el('p', { className: 'modal-text', textContent: 'No release notes in this build.' })])),
+  ], [{ label: 'Got it', primary: true }])
+  requestAnimationFrame(() => { const w = $('#overlay .whats-new'); if (w) w.scrollTop = 0 })
+})
+
+// ---- update dari dalam app (updater.js): manifest bertanda tangan Ed25519 + SHA-512 ----
+let updateShown = false, notifiedVersion = ''
+const UPD_TEXT = {
+  checking: 'Checking for updates…', latest: 'You are on the latest version.',
+  downloading: 'Downloading update…', ready: 'Installing, Almac will restart…',
+}
+function updateBody(u) {
+  if (u.status === 'available') return [
+    el('p', { className: 'modal-text' }, 'Almac Browruster ', el('b', { textContent: 'v' + u.version }), ` is available (you have v${lastState.appVersion}). Your tabs, passwords, and settings are kept.`),
+    ...(u.notes ? [el('div', { className: 'whats-new upd-notes' }, ...releaseNotes(u.notes))] : []),
+  ]
+  if (u.status === 'error') return [el('p', { className: 'modal-text error', textContent: u.error })]
+  return [
+    el('p', { className: 'modal-text', textContent: UPD_TEXT[u.status] || 'No update check yet.' }),
+    ...(u.status === 'downloading' || u.status === 'ready' ? [el('div', { className: 'dl-bar upd-bar' }, el('i', { id: 'updBar', style: `width:${Math.round(u.progress * 100)}%` }))] : []),
+  ]
+}
+function openUpdate() {
+  const u = lastState.update
+  updateShown = true
+  openModal('Software update', updateBody(u), u.status === 'available'
+    ? [{ label: 'Later' }, { label: 'Update & Restart', primary: true, onClick: () => { almac.cmd('updateDownload'); return false } }]
+    : [{ label: 'Close', primary: true }], () => { updateShown = false })
+}
+let lastUpdKey = ''
+function renderUpdate(u) {
+  if (!u) return
+  const key = u.status + u.version + u.error
+  if (key !== lastUpdKey) {
+    lastUpdKey = key
+    if (updateShown && modalOpen) {
+      // isi modal ikut status (cek -> tersedia -> unduh -> pasang) tanpa membuka ulang
+      const m = $('#overlay .modal')
+      m.querySelectorAll(':scope > :not(h2, .actions)').forEach(e => e.remove())
+      m.querySelector('h2').after(...updateBody(u))
+      // tombol ikut status: tersedia -> Later + Update & Restart (dulu tetap "Close" kalau modal dibuka saat masih mengecek)
+      m.querySelector('.actions').replaceChildren(...(u.status === 'available'
+        ? [el('button', { type: 'button', textContent: 'Later', onclick: closeModal }),
+           el('button', { type: 'button', className: 'primary', textContent: 'Update & Restart', onclick() { this.disabled = true; almac.cmd('updateDownload') } })]
+        : [el('button', { type: 'button', className: 'primary', textContent: 'Close', onclick: closeModal, disabled: u.status === 'downloading' || u.status === 'ready' })]))
+    } else if (u.status === 'available' && notifiedVersion !== u.version) {
+      notifiedVersion = u.version
+      toast(`Almac v${u.version} is available. Click to update`, 'download', openUpdate)
+    }
+  }
+  const bar = $('#updBar')
+  if (bar) bar.style.width = Math.round(u.progress * 100) + '%'
+}
+almac.onOpenUpdate(openUpdate)
+
+// tepi atas kartu sidebar = tempat Almi bisa bertengger (main menggabungkan dengan lantai & tepi atas halaman)
+let ledgeKey = ''
+function sendLedges() {
+  const list = ['.nav', '.search', '#tabsPanel', 'footer.bottom']
+    .map(sel => $(sel)).filter(e => e && !e.hidden && e.offsetParent)
+    .map(e => e.getBoundingClientRect()).filter(r => r.width > 30 && r.right > 0)
+    .map(r => ({ x1: r.left, x2: r.right, y: r.top }))
+  const key = JSON.stringify(list)
+  if (key !== ledgeKey) { ledgeKey = key; almac.cmd('petLedges', list) }
+}
+addEventListener('resize', sendLedges)
+new ResizeObserver(sendLedges).observe($('#sidebar'))
+
+
+// ---- rumah Almi: keluar / pulang ----
+// rumah pixel digambar di kanvas; Almi tidur di pintu kalau sedang di rumah
+function drawHouse(ctx, t, home) {
+  const P = 4, px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x * P, y * P, w * P, h * P) }
+  const ink = '#4a2b3d', roof = '#ff9ec7', roofDark = '#ff6fa8', wall = '#fff3e6', wallShade = '#ffe0cc', door = '#3a2433'
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  px(4, 47, 52, 2, 'rgba(0,0,0,.18)')                               // bayangan tanah
+  px(10, 22, 40, 26, ink); px(11, 23, 38, 24, wall); px(11, 42, 38, 5, wallShade) // dinding
+  for (let i = 0; i < 16; i++) {                                    // atap bertingkat (pixel)
+    const y = 6 + i, x = 30 - i - 2, w = (i + 2) * 2
+    px(x - 1, y, w + 2, 1, ink); px(x, y, w, 1, i % 4 < 2 ? roof : roofDark)
+  }
+  px(5, 22, 50, 2, ink)
+  px(38, 6, 5, 9, ink); px(39, 7, 3, 7, '#c9a0b0')                  // cerobong
+  const smoke = Math.floor(t / 400) % 3
+  px(39 + smoke % 2, 3 - smoke, 2, 2, 'rgba(160,160,170,.6)')
+  px(23, 30, 14, 18, ink); px(24, 31, 12, 17, door); px(25, 30, 10, 1, ink) // pintu
+  px(14, 27, 6, 6, ink); px(15, 28, 4, 4, '#a7e3ff'); px(40, 27, 6, 6, ink); px(41, 28, 4, 4, '#a7e3ff') // jendela
+  px(27, 25, 6, 3, roofDark); px(28, 26, 4, 1, '#fff')              // papan nama
+  if (home) { const f = ALMI.anims.sleep[Math.floor(t / 800) % 4]; almiDraw(ctx, f, 24 * P, 48 * P - 48 - 4, 48) } // tidur di pintu (1:1, tajam)
+}
+function openHouse() {
+  const home = !lastState.pet.out
+  const cv = el('canvas', { className: 'house', width: 240, height: 200 })
+  const ctx = cv.getContext('2d')
+  const loop = t => { if (!cv.isConnected && started) return; started ||= cv.isConnected; drawHouse(ctx, t, home); requestAnimationFrame(loop) }
+  let started = false
+  almiImg.complete ? requestAnimationFrame(loop) : almiImg.addEventListener('load', () => requestAnimationFrame(loop), { once: true })
+  openModal("Almi's House", [
+    cv,
+    el('p', { className: 'modal-text', textContent: home
+      ? 'Almi is napping at home. Let her out to walk around your pages, eat trackers, and close tabs you drop on her.'
+      : 'Almi is out exploring. Drag her anywhere and she will perch there. Drop a tab from the sidebar onto her to close it.' }),
+    el('p', { className: 'modal-text muted', textContent: `Today: ${lastState.blockedToday.toLocaleString('en-US')} trackers eaten · ${lastState.tabsEaten} tabs eaten in total` }),
+    el('p', { className: 'modal-text muted', textContent: `Ad blocker: ${lastState.adblock ? 'on' : 'off'} (on YouTube, ads are muted and skipped instead of blocked)` }),
+  ], [
+    { label: 'Close' },
+    { label: lastState.adblock ? 'Turn ad blocker off' : 'Turn ad blocker on', onClick: () => almac.cmd('setting', { key: 'adblock', value: !lastState.adblock }) },
+    { label: lastState.hideShorts ? 'Show YouTube Shorts' : 'Hide YouTube Shorts', onClick: () => almac.cmd('setting', { key: 'hideShorts', value: !lastState.hideShorts }) },
+    { label: home ? 'Let Almi out' : 'Call Almi home', primary: true, onClick: () => almac.cmd('petOut', home) },
+  ])
+}
+$('#catBtn').addEventListener('click', openHouse)
+
+almac.cmd('ready')
+</script>
+</body>
+</html>
