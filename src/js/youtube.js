@@ -1,15 +1,26 @@
 // YouTube ad skipper + recovery from the "ad blocker" wall. Ported from Almac Browser (Electron) media-preload.js.
 (() => {
     if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return
-    let muted = null // status mute pengguna sebelum iklan
+    // banner, feed and sidebar ads; only while ad blocking is on (app.rs sets the attribute)
+    const ads = ['#masthead-ad', '#player-ads', 'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer', 'ytd-banner-promo-renderer',
+      'ytd-statement-banner-renderer', 'ytd-promoted-sparkles-web-renderer', 'ytd-promoted-video-renderer', 'ytd-display-ad-renderer',
+      'ytd-companion-slot-renderer', 'ytd-action-companion-ad-renderer', 'ytd-player-legacy-desktop-watch-ads-renderer',
+      'ytd-merch-shelf-renderer', '.ytp-ad-overlay-container', 'ytd-rich-item-renderer:has(ytd-ad-slot-renderer)',
+      'ytd-rich-section-renderer:has(ytd-statement-banner-renderer)', 'ytd-reel-video-renderer:has(ytd-ad-slot-renderer)']
+    const style = document.createElement('style')
+    style.textContent = ads.map(a => 'html[almac-skip-ads] ' + a).join(',\n') + ' { display: none !important }'
+    document.documentElement.append(style)
+
+    let saved = null // user's mute and speed before the ad
     setInterval(() => {
       const p = document.querySelector('#movie_player'), v = p?.querySelector('video')
       if (!v) return
-      if (p.classList.contains('ad-showing') && document.documentElement.hasAttribute('almac-skip-ads')) { // atribut dipasang main.js saat adblock nyala
-        if (muted === null) muted = v.muted
+      if (p.classList.contains('ad-showing') && document.documentElement.hasAttribute('almac-skip-ads')) {
+        saved ||= { muted: v.muted, rate: v.playbackRate }
         v.muted = true
+        v.playbackRate = 16 // unskippable ads run out in a second or two; safe with server-stitched ads, unlike seeking
         p.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button')?.click()
-      } else if (muted !== null) { v.muted = muted; muted = null }
+      } else if (saved) { v.muted = saved.muted; v.playbackRate = saved.rate; saved = null }
     }, 250)
 
     // Tembok "Pemblokir iklan" (akun yang sudah ditandai, juga saat adblock mati): minta ulang data player dengan konteks
