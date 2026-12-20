@@ -1410,10 +1410,12 @@ impl App {
             if self.vault.data["never"].as_array().is_some_and(|n| n.iter().any(|o| *o == origin)) {
                 return;
             }
-            let same = self.vault.entries().iter().find(|e| e["origin"] == origin && e["username"] == c["username"]).cloned();
-            if same.as_ref().is_some_and(|s| s["password"] == c["password"]) {
+            let site = site_of(&origin);
+            let same_site = |e: &&Value| site_of(e["origin"].as_str().unwrap_or("")) == site && e["username"] == c["username"];
+            if self.vault.entries().iter().any(|e| same_site(&e) && e["password"] == c["password"]) {
                 return;
             }
+            let same = self.vault.entries().iter().find(|e| e["origin"] == origin && e["username"] == c["username"]).cloned();
             update = same.is_some();
         }
         let mut c = c;
@@ -1432,7 +1434,13 @@ impl App {
         let origin = Self::pw_origin(&t.url);
         let host = host_of(&origin);
         let active_shown = Some(i) == self.active() && self.window.is_focused();
-        let mine = |v: &mut vault::Vault| v.entries().iter().filter(|e| e["origin"] == origin).cloned().collect::<Vec<_>>();
+        // same site, not only the same origin: a login saved on accounts.x.com also fills x.com; exact origin first
+        let site = site_of(&origin);
+        let mine = |v: &mut vault::Vault| {
+            let mut l = v.entries().iter().filter(|e| site_of(e["origin"].as_str().unwrap_or("")) == site).cloned().collect::<Vec<_>>();
+            l.sort_by_key(|e| e["origin"] != origin);
+            l
+        };
         match ty {
             "query" => {
                 if !self.vault.unlocked() {
@@ -2262,7 +2270,7 @@ impl App {
                 let url = self.active().map(|i| self.tabs[i].url.clone()).unwrap_or_default();
                 if !self.vault.unlocked() || !url.starts_with("http") { json!({ "host": "", "logins": [] }) } else {
                     let o = Self::pw_origin(&url);
-                    json!({ "host": host_of(&o), "logins": self.vault.entries().iter().filter(|e| e["origin"] == o).map(Self::pw_public).collect::<Vec<_>>() })
+                    json!({ "host": host_of(&o), "logins": self.vault.entries().iter().filter(|e| site_of(e["origin"].as_str().unwrap_or("")) == site_of(&o)).map(Self::pw_public).collect::<Vec<_>>() })
                 }
             }
             "pwNeverRemove" => { if let Some(n) = self.vault.data["never"].as_array_mut() { n.retain(|o| *o != arg); } return Some(self.vault.save().map(|_| Value::Null)); }
@@ -2836,6 +2844,8 @@ mod tests {
         assert_eq!(day_key(1_766_016_000_000.0), "2025-12-18");
         assert_eq!(App::pw_origin("https://www.github.com/login?x=1"), "https://github.com");
         assert_eq!(App::pw_origin("http://localhost:3000/"), "http://localhost:3000");
+        assert_eq!(site_of("https://accounts.google.com"), site_of("https://google.com")); // password matching is per site
+        assert_ne!(site_of("https://a.github.io"), site_of("https://b.github.io"));
         for (_, items) in MENU {
             for (l, a, _) in *items {
                 assert!(a.is_empty() || a.parse::<muda::accelerator::Accelerator>().is_ok(), "bad accelerator {a} for {l}");

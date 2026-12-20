@@ -51,7 +51,8 @@ if (window === window.top && (location.protocol === 'https:' || location.hostnam
   // ---- lapisan Almac (shadow root tertutup: halaman tidak bisa membaca isinya): dropdown + ikon di kolom ----
   const host = document.createElement('almac-passwords')
   const ui = host.attachShadow({ mode: 'closed' })
-  ui.innerHTML = `<style>
+  // no innerHTML / <style>: Trusted Types (Google, YouTube) throw on innerHTML and strict CSP blocks inline <style>
+  const CSS = `
     :host { all: initial; }
     .menu { position: fixed; z-index: 2147483647; min-width: 240px; background: #fffdf3; color: #111; border: 2px solid #4a2b3d; border-radius: 10px;
       box-shadow: 3px 3px 0 #4a2b3d; padding: 4px; font: 13px -apple-system, system-ui, sans-serif; }
@@ -68,10 +69,20 @@ if (window === window.top && (location.protocol === 'https:' || location.hostnam
     @media (prefers-color-scheme: dark) {
       .menu { background: #2a2e48; color: #f1f2f6; border-color: #000; box-shadow: 3px 3px 0 #000; }
       .menu button:hover, .menu button.sel { background: #3b3f63; } .menu small, .menu .head { color: #9aa0bd; } .menu hr { border-top-color: #3b3f63; }
-    }
-  </style><div id="icons"></div>`
+    }`
+  try { const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); ui.adoptedStyleSheets = [sheet] } catch { ui.append(Object.assign(document.createElement('style'), { textContent: CSS })) }
+  const box = Object.assign(document.createElement('div'), { id: 'icons' })
+  ui.append(box)
   // ikon kepala kucing pink (Almi), 9x8 pixel
-  const CAT = '<svg viewBox="0 0 9 8" width="18" height="16"><path fill="#5c324a" d="M0 0h2v1H0zM7 0h2v1H7zM0 1h1v6H0zM8 1h1v6H8zM2 1h1v1H2zM6 1h1v1H6zM3 2h3v1H3zM1 7h7v1H1z"/><path fill="#ffb8d0" d="M1 1h1v6H1zM7 1h1v6H7zM2 2h1v5H2zM6 2h1v5H6zM3 3h3v4H3z"/><path fill="#fff" d="M3 4h3v3H3z"/><path fill="#2e1c2a" d="M2 4h1v1H2zM6 4h1v1H6z"/><path fill="#ff6896" d="M4 5h1v1H4z"/></svg>'
+  const CAT_PATHS = [['#5c324a', 'M0 0h2v1H0zM7 0h2v1H7zM0 1h1v6H0zM8 1h1v6H8zM2 1h1v1H2zM6 1h1v1H6zM3 2h3v1H3zM1 7h7v1H1z'], ['#ffb8d0', 'M1 1h1v6H1zM7 1h1v6H7zM2 2h1v5H2zM6 2h1v5H6zM3 3h3v4H3z'],
+    ['#fff', 'M3 4h3v3H3z'], ['#2e1c2a', 'M2 4h1v1H2zM6 4h1v1H6z'], ['#ff6896', 'M4 5h1v1H4z']]
+  const NS = 'http://www.w3.org/2000/svg'
+  const cat = () => {
+    const svg = document.createElementNS(NS, 'svg')
+    for (const [k, v] of [['viewBox', '0 0 9 8'], ['width', '18'], ['height', '16']]) svg.setAttribute(k, v)
+    for (const [fill, d] of CAT_PATHS) { const p = document.createElementNS(NS, 'path'); p.setAttribute('fill', fill); p.setAttribute('d', d); svg.append(p) }
+    return svg
+  }
   let mounted = false
   const mount = () => { if (!mounted && document.documentElement) { document.documentElement.append(host); mounted = true } }
 
@@ -85,9 +96,9 @@ if (window === window.top && (location.protocol === 'https:' || location.hostnam
     for (const it of list) {
       if (it === '-') { menu.append(document.createElement('hr')); continue }
       const b = document.createElement('button')
-      b.innerHTML = CAT + '<div class="who"><span></span></div><small></small>'
-      b.querySelector('span').textContent = it.label
-      b.querySelector('small').textContent = it.sub || ''
+      const who = Object.assign(document.createElement('div'), { className: 'who' })
+      who.append(Object.assign(document.createElement('span'), { textContent: it.label }))
+      b.append(cat(), who, Object.assign(document.createElement('small'), { textContent: it.sub || '' }))
       b.addEventListener('mousedown', e => e.preventDefault()) // kolom tetap fokus
       b.addEventListener('click', e => { if (e.isTrusted) { close(); it.run() } })
       menu.append(b)
@@ -151,7 +162,6 @@ if (window === window.top && (location.protocol === 'https:' || location.hostnam
   let iconTimer, lastDeep = 0, misses = 0
   const LOGIN_SEL = 'input[type=password], input[type=email], input[autocomplete~=username], input[autocomplete~=email], input[name*=user i], input[name*=email i], input[name*=login i], input[id*=user i], input[id*=email i]'
   function placeIcons() {
-    const box = ui.getElementById('icons')
     if (!document.querySelector(LOGIN_SEL)) {
       const now = performance.now()
       if (misses >= 5 || now - lastDeep < 3000) return box.childElementCount && box.replaceChildren()
@@ -164,7 +174,8 @@ if (window === window.top && (location.protocol === 'https:' || location.hostnam
     box.replaceChildren(...fields.map(f => {
       const r = f.getBoundingClientRect()
       if (r.width < 80 || r.height < 18) return ''
-      const b = Object.assign(document.createElement('button'), { className: 'ico', title: 'Almac Passwords', innerHTML: CAT })
+      const b = Object.assign(document.createElement('button'), { className: 'ico', title: 'Almac Passwords' })
+      b.append(cat())
       b.style.left = r.right - 26 + 'px'; b.style.top = r.top + (r.height - 16) / 2 + 'px'
       b.addEventListener('mousedown', e => e.preventDefault())
       b.addEventListener('click', e => { if (!e.isTrusted) return; f.focus(); offer(f) })
