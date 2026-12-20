@@ -17,7 +17,7 @@ const LISTS: &[&str] = &[
     "https://raw.githubusercontent.com/ABPindo/indonesianadblockrules/master/subscriptions/abpindo.txt",
 ];
 pub const RULES_ID: &str = "almac-adblock"; // compiled lists are almac-adblock-0, -1, ...
-const CACHE: &str = "adblock-rules-v2.json";
+const CACHE: &str = "adblock-rules-v3.json"; // v3: drops the bogus rules from lone exceptions (see generic_selectors)
 const MAX_RULES: usize = 145_000; // WebKit refuses a list above 150k rules
 
 // YouTube inserts ads server-side; blocking there only triggers the "ad blocker" wall (same exception as the Electron version)
@@ -26,7 +26,9 @@ const ALLOW_YOUTUBE: &str = r#"{"trigger":{"url-filter":".*","if-domain":["*yout
 /// WebKit JSON rule lists (one per content rule list), rebuilt from the filter lists at most once a week.
 /// None = no network and no cached copy yet.
 pub fn rules_json(dir: &Path) -> Option<Vec<String>> {
-    let _ = std::fs::remove_file(dir.join("adblock-rules.json")); // v1 cache: EasyList only
+    for old in ["adblock-rules.json", "adblock-rules-v2.json"] {
+        let _ = std::fs::remove_file(dir.join(old)); // v1: EasyList only; v2: hid every <svg> (redtube.com#@#svg)
+    }
     let cache = dir.join(CACHE);
     let fresh = std::fs::metadata(&cache)
         .and_then(|m| m.modified())
@@ -39,9 +41,11 @@ pub fn rules_json(dir: &Path) -> Option<Vec<String>> {
     }
     let mut set = adblock::lists::FilterSet::new(true);
     let mut got = 0;
+    let mut generic = std::collections::HashSet::new();
     for url in LISTS {
         match ureq::get(*url).call().and_then(|mut r| r.body_mut().with_config().limit(20 << 20).read_to_string()) {
             Ok(text) => {
+                generic.extend(generic_selectors(&text));
                 set.add_filter_list(text, Default::default());
                 got += 1;
             }
@@ -58,11 +62,25 @@ pub fn rules_json(dir: &Path) -> Option<Vec<String>> {
         }
     }
     let (rules, _) = set.into_content_blocking().ok()?;
-    let rules: Vec<Value> = rules.iter().filter_map(|r| serde_json::to_value(r).ok()).collect();
+    let rules: Vec<Value> = rules.iter().filter_map(|r| serde_json::to_value(r).ok()).filter(|r| !bogus(r, &generic)).collect();
     if got == LISTS.len() {
         crate::store::write_atomic(&cache, serde_json::to_string(&rules).ok()?.as_bytes()).ok();
     }
     Some(split(rules))
+}
+
+// adblock-rust turns a lone exception like `redtube.com#@#svg` into "hide svg everywhere except redtube.com".
+// A real hide-everywhere-except rule comes from a generic `##sel` / `~site##sel` line, so keep only those.
+fn generic_selectors(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.lines().filter_map(|l| {
+        let (domains, sel) = l.split_once("##")?;
+        domains.split(',').all(|d| d.is_empty() || d.starts_with('~')).then(|| sel.trim().to_string())
+    })
+}
+fn bogus(r: &Value, generic: &std::collections::HashSet<String>) -> bool {
+    let (a, t) = (&r["action"], &r["trigger"]);
+    a["type"] == "css-display-none" && t["if-domain"].is_null() && !t["unless-domain"].is_null()
+        && a["selector"].as_str().is_some_and(|s| !generic.contains(s))
 }
 
 // Scriptlets (small scripts that defuse anti-adblock and strip ads from page data), the part WebKit rules cannot do.
@@ -200,6 +218,19 @@ pub mod wk {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lone_exception_does_not_hide_everywhere() {
+        let text = "redtube.com#@#svg\n~foo.com##.real-ad\n";
+        let mut set = adblock::lists::FilterSet::new(true);
+        set.add_filter_list(text.into(), Default::default());
+        let (rules, _) = set.into_content_blocking().unwrap();
+        let generic: std::collections::HashSet<String> = generic_selectors(text).collect();
+        let kept: Vec<String> = rules.iter().map(|r| serde_json::to_value(r).unwrap()).filter(|r| !bogus(r, &generic))
+            .filter_map(|r| r["action"]["selector"].as_str().map(String::from)).collect();
+        assert!(!kept.iter().any(|s| s == "svg"), "{kept:?}");
+        assert!(kept.iter().any(|s| s == ".real-ad"), "{kept:?}");
+    }
 
     #[test]
     fn split_repeats_exceptions_in_every_chunk() {

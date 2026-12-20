@@ -1,3 +1,3 @@
-## 🔑 Password autofill and saving work on more sites
-- Autofill and "Save password?" now work on sites with strict security rules, such as Google sign-in, YouTube and Gmail. Before, the password helper failed silently there.
-- Saved logins now show up across the whole site: a login saved on `accounts.example.com` is also offered on `example.com`, and you aren't asked to save the same password twice.
+## 🖼️ Icons are back on websites
+- With the ad blocker on, icons and logos drawn as SVG (GitHub, and many other sites) were hidden everywhere. A filter-list exception for a single site was being read as "hide it on every site". Those bogus rules are now dropped, and the ad-block rules are rebuilt the first time you open Almac after updating (this needs internet).
+- Same fix for form sections (`<fieldset>`) and a few ad-like elements that were wrongly hidden.
