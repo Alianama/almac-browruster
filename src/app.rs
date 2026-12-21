@@ -181,6 +181,9 @@ fn host_of(url: &str) -> String {
 }
 fn site_of(url: &str) -> String {
     let h = host_of(url);
+    if h.parse::<std::net::IpAddr>().is_ok() {
+        return h; // psl's wildcard rule would make 1.2.186.178 and 9.9.186.178 one "site"
+    }
     psl::domain_str(&h).map(String::from).unwrap_or(h)
 }
 fn is_internal(url: &str) -> bool {
@@ -1270,6 +1273,10 @@ impl App {
                     self.tabs[i].url = u;
                     self.add_history(i, true);
                     self.mark();
+                }
+                // SPA moved on after a sign-in (pushState / hash): offer to save, like a full page load
+                if self.tabs[i].pending_pw.is_some() {
+                    self.pw_offer(i);
                 }
             }
             Some("dom") => self.inject_site_css(i),
@@ -2652,7 +2659,9 @@ fn pw_script() -> String {
     on: (ch, fn) => {{ (listeners[ch] ||= []).push(fn) }},
   }}
   const require = () => ({{ ipcRenderer }})
+  {{ // own block: the preload declares its own `const {{ ipcRenderer }}`, a redeclaration (SyntaxError) in the same scope
   {PW_PRELOAD}
+  }}
 }})()"#)
 }
 
@@ -2883,10 +2892,25 @@ fn shortcuts() -> Value {
 
 #[cfg(test)]
 mod tests {
+    // the password script once shipped as a SyntaxError (const declared twice) and silently never ran
+    #[test]
+    fn password_script_parses() {
+        let dir = std::env::temp_dir().join(format!("almac-pw-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("pw.js");
+        std::fs::write(&f, super::pw_script()).unwrap();
+        match std::process::Command::new("node").arg("--check").arg(&f).output() {
+            Ok(o) => assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr)),
+            Err(_) => eprintln!("node not installed: password script not checked"),
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     use super::*;
 
     #[test]
     fn helpers() {
+        assert_eq!(site_of("https://49.128.186.178:8443"), "49.128.186.178");
         assert_eq!(title_count("(3) Inbox - Gmail"), 3);
         assert_eq!(title_count("Inbox (12) - me@x.com - Gmail"), 12);
         assert_eq!(title_count("Hello"), 0);
