@@ -244,6 +244,8 @@ if (window === window.top && (location.protocol === 'https:' || location.hostnam
   // klik elemen apa pun (banyak tombol login berupa <div>), selama ada password yang sudah diketik
   document.addEventListener('pointerdown', e => {
     if (!e.isTrusted) return
+    const f = target(e) // a field the page focused itself (onload) gets no focusin on click: open the dropdown here
+    if (!menu && f === document.activeElement && (isPw(f) || isUser(f))) offer(f)
     if (draft) setTimeout(capture, 0)
     else { const b = target(e).closest?.('button, input[type=submit], [role=button], a'); if (b) captureUser(b.form || b.closest('form') || document) }
   }, true)

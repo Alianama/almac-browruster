@@ -6,6 +6,8 @@ mod app;
 mod cookie_import;
 mod lookalike;
 mod store;
+#[cfg(target_os = "macos")]
+mod tls;
 mod updater;
 mod vault;
 

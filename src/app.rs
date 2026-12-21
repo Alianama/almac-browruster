@@ -62,6 +62,7 @@ pub enum Ev {
     Update(Value), // updater state change from its thread (merged into self.update)
     RulesReady,
     Toast(String),
+    LoadFailed(usize, String, i64, String, Option<String>), // WKWebView pointer, url, NSURLError code, message, leaf cert fingerprint
 }
 
 pub enum PageEv {
@@ -309,6 +310,8 @@ impl App {
 
         let vault_dir = st["pwDir"].as_str().filter(|d| !d.is_empty() && std::path::Path::new(d).is_dir()).map(PathBuf::from).unwrap_or(data.clone());
         let focus = Arc::new(Mutex::new((0.0, vec![])));
+        #[cfg(target_os = "macos")]
+        crate::tls::install(proxy.clone(), &ui, &st["certTrust"]);
         let mut app = App {
             window, ui, proxy, st, tabs: vec![], next_id: 1, history: vec![], hist_idx: HashMap::new(), bookmarks: vec![], bookmarks_version: 0,
             downloads: vec![], downloads_version: 0, closed: vec![], shown: vec![], modal_open: false, covered: false, peeking: false, find_open: false,
@@ -874,7 +877,11 @@ impl App {
         }).collect();
         let at = a.map(|i| &self.tabs[i]);
         let url = at.map(|t| t.load_error.as_ref().and_then(|e| e["url"].as_str()).map(String::from).unwrap_or(t.url.clone())).unwrap_or_default();
-        let security = if url.starts_with("https:") { "secure" } else if url.starts_with("http:") { "insecure" } else { "neutral" };
+        #[cfg(target_os = "macos")]
+        let forced = crate::tls::overridden(&host_of(&url));
+        #[cfg(not(target_os = "macos"))]
+        let forced = false;
+        let security = if url.starts_with("https:") && !forced { "secure" } else if url.starts_with("http:") { "insecure" } else { "neutral" };
         let vis = self.visible_tabs();
         let split = if vis.len() == 2 {
             let g = self.tabs[vis[0]].group.clone().unwrap_or_default();
@@ -1093,6 +1100,7 @@ impl App {
             Ev::ShotOpen => if let Some((_, path, _, _)) = self.shot.take() { let _ = std::process::Command::new("open").arg(path).spawn(); },
             Ev::Scriptlets(js) => self.scriptlets = Some(js), // tabs opened from now on get them
             Ev::Toast(t) => self.toast(&t),
+            Ev::LoadFailed(view, url, code, text, fp) => self.load_failed(view, url, code, text, fp),
         }
     }
 
@@ -1165,6 +1173,32 @@ impl App {
     }
 
     // main-frame navigation started: the checks Chromium did in webRequest happen here
+    // main-frame load failed (wry reports nothing): show the error page instead of loading forever
+    fn load_failed(&mut self, view: usize, url: String, code: i64, text: String, fp: Option<String>) {
+        #[cfg(target_os = "macos")]
+        let Some(i) = self.tabs.iter().position(|t| t.view.as_ref().is_some_and(|v| objc2::rc::Retained::as_ptr(&v.webview()) as usize == view)) else { return };
+        #[cfg(not(target_os = "macos"))]
+        let Some(i) = Some(view).filter(|_| false) else { return };
+        let host = host_of(&url);
+        let err = match (self.tabs[i].upgraded.take(), fp) {
+            // HTTPS-Only upgrade failed: offer the http version now instead of after the 10 s timer
+            (Some((up, _)), _) => json!({ "kind": "https", "code": text, "url": up.replacen("https:", "http:", 1), "host": host_of(&up) }),
+            // -1206..=-1200: certificate problems (expired, self-signed, wrong host...)
+            (None, Some(fp)) if (-1206..=-1200).contains(&code) => {
+                let known = self.st["certTrust"][&host].as_str();
+                json!({ "kind": "cert", "code": format!("NSURLError {code}"), "text": text, "url": url, "host": host, "fp": fp,
+                    "internal": is_local_host(&host) || host.ends_with(".lan") || host.ends_with(".home.arpa"), "changed": known.is_some_and(|k| k != fp) })
+            }
+            _ => json!({ "kind": "net", "code": text, "url": url, "host": host }),
+        };
+        if err["url"].as_str().unwrap_or("").is_empty() {
+            return;
+        }
+        self.tabs[i].load_error = Some(err);
+        self.sleep(i);
+        self.layout_and_render();
+    }
+
     fn load_started(&mut self, i: usize, url: String) {
         self.tabs[i].load_start = now();
         self.tabs[i].load_error = None;
@@ -1210,6 +1244,13 @@ impl App {
 
     fn page_ipc(&mut self, i: usize, uri: &str, body: &str) {
         let Ok(m) = serde_json::from_str::<Value>(body) else { return };
+        // tab url is only updated when a load finishes: a page that talks during load (onload focus) after a redirect
+        // would look like another site, so re-read the committed url first
+        if host_of(uri) != host_of(&self.tabs[i].url) {
+            if let Some(u) = self.tabs[i].view.as_ref().and_then(|v| v.url().ok()) {
+                self.tabs[i].url = u;
+            }
+        }
         let tab_host = host_of(&self.tabs[i].url);
         // only the page currently shown in this tab may talk to us (not an iframe of another site)
         if host_of(uri) != tab_host && !uri.starts_with("about:") {
@@ -1879,6 +1920,18 @@ impl App {
                     self.http_allowed.insert(h.to_string());
                     self.cmd("errRetry", Value::Null);
                 }
+            }
+            "certProceed" => {
+                let Some(i) = active else { return };
+                let Some((h, fp)) = self.tabs[i].load_error.as_ref().filter(|e| e["kind"] == "cert")
+                    .and_then(|e| Some((e["host"].as_str()?.to_string(), e["fp"].as_str()?.to_string()))) else { return };
+                #[cfg(target_os = "macos")]
+                crate::tls::trust(&h, &fp);
+                if arg == true {
+                    self.st["certTrust"][&h] = json!(fp);
+                    self.mark();
+                }
+                self.cmd("errRetry", Value::Null);
             }
             "allowHttp" => {
                 let url = arg["url"].as_str().unwrap_or("");
