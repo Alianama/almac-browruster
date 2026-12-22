@@ -73,6 +73,7 @@ pub enum PageEv {
     DownloadStart(String, PathBuf),
     DownloadDone(String, bool),
     Crashed,
+    External(String), // msteams:, zoommtg:, mailto:... the page wants another app
 }
 
 #[derive(Default)]
@@ -163,6 +164,7 @@ pub struct App {
     // location: prompts waiting for an answer (prompt id -> origin, asks as (tab id, request id, watch)),
     // asks being served (tab, request, watch, timestamp of the last fix sent) and the CoreLocation manager while any is
     geo_asks: std::collections::HashMap<u64, (String, Vec<(u64, u64, bool)>)>,
+    ext_asks: HashMap<u64, (String, String)>, // "open another app" prompts: id -> (origin, url)
     geo_wait: Vec<(u64, u64, bool, f64)>,
     geo_mgr: Option<objc2::rc::Retained<objc2_core_location::CLLocationManager>>,
 }
@@ -178,6 +180,10 @@ fn geo_denied() -> Value {
 }
 fn host_of(url: &str) -> String {
     url::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.trim_matches(['[', ']']).to_string())).unwrap_or_default()
+}
+fn is_web_scheme(url: &str) -> bool {
+    let scheme = url.split(':').next().unwrap_or("").to_ascii_lowercase();
+    ["http", "https", "about", "data", "blob", "javascript", "file", "ws", "wss", "almacui"].contains(&scheme.as_str())
 }
 fn site_of(url: &str) -> String {
     let h = host_of(url);
@@ -325,6 +331,7 @@ impl App {
             rules: Default::default(),
             shot: None,
             geo_asks: Default::default(),
+            ext_asks: HashMap::new(),
             geo_wait: Vec::new(),
             geo_mgr: None,
             update: json!({ "status": "idle" }),
@@ -593,6 +600,7 @@ impl App {
         let store_key = match &t.container { Some(c) => format!("{}~{c}", t.profile_id), None => t.profile_id.clone() };
         let px = move |p: &EventLoopProxy<Ev>, e: PageEv| { let _ = p.send_event(Ev::Page(id, e)); };
         let (p1, p2, p3, p4, p5, p6, p7) = (self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone());
+        let (p8, p9) = (self.proxy.clone(), self.proxy.clone());
         let focus = self.focus.clone();
         let dl_dir = self.download_dir();
         let mut b = WebViewBuilder::new()
@@ -605,7 +613,8 @@ impl App {
             .with_document_title_changed_handler(move |title| px(&p2, PageEv::Title(title)))
             .with_on_page_load_handler(move |e, url| px(&p3, PageEv::Load(matches!(e, PageLoadEvent::Started), url)))
             // window.open with a size (OAuth, consoles) = popup window; target=_blank link = new tab
-            .with_new_window_req_handler(move |url, f| if f.size.is_some() { NewWindowResponse::Allow } else { px(&p4, PageEv::NewTab(url)); NewWindowResponse::Deny })
+            .with_new_window_req_handler(move |url, f| if !is_web_scheme(&url) { px(&p9, PageEv::External(url)); NewWindowResponse::Deny }
+                else if f.size.is_some() { NewWindowResponse::Allow } else { px(&p4, PageEv::NewTab(url)); NewWindowResponse::Deny })
             .with_download_started_handler(move |url, path| {
                 let name = path.file_name().map(|n| n.to_string_lossy().to_string()).filter(|n| !n.is_empty())
                     .or_else(|| url::Url::parse(&url).ok().and_then(|u| u.path_segments()?.next_back().map(String::from)).filter(|n| !n.is_empty()))
@@ -617,6 +626,11 @@ impl App {
             .with_download_completed_handler(move |url, _, ok| px(&p6, PageEv::DownloadDone(url, ok)))
             // focus mode: distracting sites are blocked in every frame
             .with_navigation_handler(move |url| {
+                // WebKit cannot open app links ("Open in Teams/Zoom"): hand them to macOS after asking
+                if !is_web_scheme(&url) {
+                    px(&p8, PageEv::External(url));
+                    return false;
+                }
                 let (until, sites) = &*focus.lock().unwrap();
                 let h = host_of(&url);
                 !(*until > now() && sites.iter().any(|s| h == *s || h.ends_with(&format!(".{s}"))))
@@ -1165,6 +1179,7 @@ impl App {
                 }
                 self.dl_dirty.get_or_insert(now());
             }
+            PageEv::External(url) => self.open_external(i, url),
             PageEv::Crashed => {
                 let t = &self.tabs[i];
                 let r = json!({ "id": t.id, "title": if t.title.is_empty() { &t.url } else { &t.title }, "reason": "crashed" });
@@ -1176,6 +1191,32 @@ impl App {
     }
 
     // main-frame navigation started: the checks Chromium did in webRequest happen here
+    // "Open in app" links: per-site permission (openExternal, the same key the Electron version saved), then macOS `open`
+    fn open_external(&mut self, i: usize, url: String) {
+        let scheme = url.split(':').next().unwrap_or("");
+        // a scheme is letters, digits, + - . (so `open` never sees an option); no control characters
+        if scheme.is_empty() || !scheme.starts_with(|c: char| c.is_ascii_alphabetic()) || !scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+            || url.chars().any(char::is_control) || url.len() > 8192 {
+            return;
+        }
+        let t = &self.tabs[i];
+        let origin = url::Url::parse(&t.url).map(|u| u.origin().ascii_serialization()).unwrap_or_default();
+        let saved = self.st["sitePerms"][&origin]["openExternal"].as_str().or(self.st["sitePerms"][&t.profile_id][&origin]["openExternal"].as_str());
+        match saved {
+            Some("allow") => launch(&url),
+            Some("block") => {}
+            _ => {
+                if let Some(a) = self.ext_asks.values_mut().find(|a| a.0 == origin) {
+                    a.1 = url; // one prompt per site: the latest link wins
+                    return;
+                }
+                let id = self.geo_asks.keys().chain(self.ext_asks.keys()).max().map_or(1, |k| k + 1);
+                self.ext_asks.insert(id, (origin, url));
+                self.emit("perm-request", json!({ "id": id, "host": host_of(&self.tabs[i].url), "kinds": ["openExternal"] }));
+            }
+        }
+    }
+
     // main-frame load failed (wry reports nothing): show the error page instead of loading forever
     fn load_failed(&mut self, view: usize, url: String, code: i64, text: String, fp: Option<String>) {
         #[cfg(target_os = "macos")]
@@ -1458,12 +1499,10 @@ impl App {
             if self.vault.data["never"].as_array().is_some_and(|n| n.iter().any(|o| *o == origin)) {
                 return;
             }
-            let site = site_of(&origin);
-            let same_site = |e: &&Value| site_of(e["origin"].as_str().unwrap_or("")) == site && e["username"] == c["username"];
-            if self.vault.entries().iter().any(|e| same_site(&e) && e["password"] == c["password"]) {
+            let same = self.vault.entries().iter().find(|e| e["origin"] == origin && e["username"] == c["username"]).cloned();
+            if same.as_ref().is_some_and(|s| s["password"] == c["password"]) {
                 return;
             }
-            let same = self.vault.entries().iter().find(|e| e["origin"] == origin && e["username"] == c["username"]).cloned();
             update = same.is_some();
         }
         let mut c = c;
@@ -1482,13 +1521,8 @@ impl App {
         let origin = Self::pw_origin(&t.url);
         let host = host_of(&origin);
         let active_shown = Some(i) == self.active() && self.window.is_focused();
-        // same site, not only the same origin: a login saved on accounts.x.com also fills x.com; exact origin first
-        let site = site_of(&origin);
-        let mine = |v: &mut vault::Vault| {
-            let mut l = v.entries().iter().filter(|e| site_of(e["origin"].as_str().unwrap_or("")) == site).cloned().collect::<Vec<_>>();
-            l.sort_by_key(|e| e["origin"] != origin);
-            l
-        };
+        // exact origin (www. ignored), like the Electron version: per-site matching offered every *.company.co.id login
+        let mine = |v: &mut vault::Vault| v.entries().iter().filter(|e| e["origin"] == origin).cloned().collect::<Vec<_>>();
         match ty {
             "query" => {
                 if !self.vault.unlocked() {
@@ -2078,6 +2112,15 @@ impl App {
             }
             "boostZap" => self.toast("Zap is not available in this version yet. Add a CSS rule in Boost This Site (⌘⌥K)"),
             // only location asks go through our prompt; WebKit handles camera/mic and sign-in itself
+            "permAnswer" if arg["id"].as_u64().is_some_and(|id| self.ext_asks.contains_key(&id)) => {
+                let (origin, url) = self.ext_asks.remove(&arg["id"].as_u64().unwrap()).unwrap();
+                let allow = arg["allow"] == true;
+                if arg["remember"] == true {
+                    self.st["sitePerms"][&origin]["openExternal"] = json!(if allow { "allow" } else { "block" });
+                    self.mark();
+                }
+                if allow { launch(&url) }
+            }
             "permAnswer" => if let Some((origin, asks)) = arg["id"].as_u64().and_then(|id| self.geo_asks.remove(&id)) {
                 let allow = arg["allow"] == true;
                 if arg["remember"] == true {
@@ -2330,7 +2373,7 @@ impl App {
                 let url = self.active().map(|i| self.tabs[i].url.clone()).unwrap_or_default();
                 if !self.vault.unlocked() || !url.starts_with("http") { json!({ "host": "", "logins": [] }) } else {
                     let o = Self::pw_origin(&url);
-                    json!({ "host": host_of(&o), "logins": self.vault.entries().iter().filter(|e| site_of(e["origin"].as_str().unwrap_or("")) == site_of(&o)).map(Self::pw_public).collect::<Vec<_>>() })
+                    json!({ "host": host_of(&o), "logins": self.vault.entries().iter().filter(|e| e["origin"] == o).map(Self::pw_public).collect::<Vec<_>>() })
                 }
             }
             "pwNeverRemove" => { if let Some(n) = self.vault.data["never"].as_array_mut() { n.retain(|o| *o != arg); } return Some(self.vault.save().map(|_| Value::Null)); }
@@ -2687,6 +2730,10 @@ fn unique_path(dir: &std::path::Path, name: &str) -> PathBuf {
     (1..).map(|i| dir.join(format!("{base} ({i}){ext}"))).find(|p| !p.exists()).unwrap()
 }
 
+fn launch(url: &str) {
+    let _ = std::process::Command::new("open").arg(url).spawn();
+}
+
 fn copy(text: &str) {
     if let Ok(mut c) = arboard::Clipboard::new() {
         let _ = c.set_text(text.to_string());
@@ -2911,6 +2958,8 @@ mod tests {
     #[test]
     fn helpers() {
         assert_eq!(site_of("https://49.128.186.178:8443"), "49.128.186.178");
+        assert!(!is_web_scheme("msteams:/l/meetup-join/19%3ameeting") && !is_web_scheme("zoommtg://zoom.us/join?confno=1"));
+        assert!(is_web_scheme("https://teams.microsoft.com/") && is_web_scheme("about:blank") && is_web_scheme("blob:https://x/1"));
         assert_eq!(title_count("(3) Inbox - Gmail"), 3);
         assert_eq!(title_count("Inbox (12) - me@x.com - Gmail"), 12);
         assert_eq!(title_count("Hello"), 0);
@@ -2921,8 +2970,6 @@ mod tests {
         assert_eq!(day_key(1_766_016_000_000.0), "2025-12-18");
         assert_eq!(App::pw_origin("https://www.github.com/login?x=1"), "https://github.com");
         assert_eq!(App::pw_origin("http://localhost:3000/"), "http://localhost:3000");
-        assert_eq!(site_of("https://accounts.google.com"), site_of("https://google.com")); // password matching is per site
-        assert_ne!(site_of("https://a.github.io"), site_of("https://b.github.io"));
         for (_, items) in MENU {
             for (l, a, _) in *items {
                 assert!(a.is_empty() || a.parse::<muda::accelerator::Accelerator>().is_ok(), "bad accelerator {a} for {l}");

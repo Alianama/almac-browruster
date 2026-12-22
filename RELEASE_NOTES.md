@@ -1,4 +1,6 @@
-## 🔑 Password autofill and saving finally work
-- The password helper in web pages never started in Almac Browruster: a coding mistake stopped it before it could run, on every site. It now runs again, as in Almac Browser: the cat icon in login fields, the list of saved logins, filling, and **Save password?** after you sign in.
-- Single-page apps that change the address without reloading after sign-in now get the save offer too.
-- Logins saved for an IP address (`https://1.2.3.4:8443`) are offered only on that exact address.
+## 📞 "Open in app" works for Teams, Zoom and other apps
+- Buttons like **Open in Teams** or **Launch Zoom** now open the app on your Mac. Almac asks once per site ("wants to open another app"), and you can let it remember your answer.
+- Works for any app link a page uses, for example `mailto:` for your mail app.
+
+## 🔑 Only the right passwords are offered
+- The password list shows only logins saved for the exact address you are on (as in Almac Browser). Before, every login from other subdomains of the same company domain was listed too.
