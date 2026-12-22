@@ -87,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "almac-browruster"
-version = "1.0.9"
+version = "1.0.10"
 dependencies = [
  "adblock",
  "aes",

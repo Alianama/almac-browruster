@@ -7,7 +7,7 @@
   window.__almacEmit = (ch, arg) => (handlers[ch] || []).forEach(fn => { try { fn(arg) } catch (e) { console.error(e) } })
   window.__almacReply = (id, ok, v) => { const p = pending.get(id); pending.delete(id); if (p) ok ? p[0](v) : p[1](new Error(v)) }
   const events = { onState: 'state', onFocusUrl: 'focus-url', onOpenImport: 'open-import', onBookmarkCurrent: 'bookmark-current',
-    onOpenFind: 'open-find', onFindNext: 'find-next', onFindPrev: 'find-prev', onFindResult: 'find-result', onDownloadStarted: 'download-started',
+    onOpenFind: 'open-find', onFindNext: 'find-next', onFindPrev: 'find-prev', onFindResult: 'find-result', onDownloadStarted: 'download-started', onDownloadDone: 'download-done',
     onPermRequest: 'perm-request', onOpenPalette: 'open-palette', onOpenPasswords: 'open-passwords', onOpenUpdate: 'open-update',
     onOpenShortcuts: 'open-shortcuts', onOpenStats: 'open-stats', onScreenPick: 'screen-pick', onPwSave: 'pw-save', onPwUnlock: 'pw-unlock',
     onToast: 'toast', onTabCrashed: 'tab-crashed', onGlance: 'glance', onOpenBoost: 'open-boost', onChromePage: 'chrome-page',

@@ -396,6 +396,8 @@ function toast(text, icon = 'info', onClick) {
   toastTimer = setTimeout(() => { t.hidden = true }, 3500)
 }
 almac.onDownloadStarted(name => toast('Downloading ' + name, 'file', () => openPage('downloads')))
+// selesai: popup seperti bubble unduhan Chrome, klik = buka file
+almac.onDownloadDone(d => d.ok ? toast(`Downloaded ${d.filename} · click to open`, 'file', () => almac.cmd('dlOpen', d.id)) : toast(`Download failed: ${d.filename}`, 'warn', () => openPage('downloads')))
 almac.onToast(text => toast(text, 'shield'))
 // ---- bookmark halaman aktif ----
 $('#starBtn').addEventListener('click', e => { e.stopPropagation(); bookmarkCurrent() })

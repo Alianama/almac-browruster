@@ -4,6 +4,8 @@
 mod adblock;
 mod app;
 mod cookie_import;
+#[cfg(target_os = "macos")]
+mod dl;
 mod lookalike;
 mod store;
 #[cfg(target_os = "macos")]

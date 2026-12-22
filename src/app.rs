@@ -668,6 +668,7 @@ impl App {
                 #[cfg(target_os = "macos")]
                 {
                     round_corners(&v);
+                    crate::dl::install(); // wry registers its download delegate class with the first tab
                 }
                 let t = &mut self.tabs[i];
                 t.view = Some(v);
@@ -906,6 +907,10 @@ impl App {
         } else { Value::Null };
         let host = at.map(|t| host_of(&t.url)).unwrap_or_default();
         let live: Vec<&Value> = self.downloads.iter().filter(|d| d["state"] == "progressing").collect();
+        // all running downloads together: 0..1, -1 = a size is unknown (ring spins)
+        let dl_total: f64 = live.iter().map(|d| d["total"].as_f64().unwrap_or(0.0)).sum();
+        let dl_progress = if live.is_empty() { 0.0 } else if live.iter().any(|d| d["total"].as_f64().unwrap_or(0.0) <= 0.0) { -1.0 }
+            else { live.iter().map(|d| d["received"].as_f64().unwrap_or(0.0)).sum::<f64>() / dl_total };
         let today = day_key(now());
         let engine = self.engine();
         let state = json!({
@@ -919,7 +924,7 @@ impl App {
             "blocked": 0, "adblock": self.st["adblock"], "theme": self.st["theme"], "skin": self.st["skin"],
             "sidebar": { "mode": self.st["sidebar"]["mode"], "width": self.side_width() }, "bookmarkBar": self.st["bookmarkBar"], "split": split,
             "zoom": (self.st["zoom"][&host].as_f64().unwrap_or(1.0) * 100.0).round(),
-            "downloadsVersion": self.downloads_version, "downloadsActive": live.len(), "dlProgress": if live.is_empty() { 0 } else { -1 },
+            "downloadsVersion": self.downloads_version, "downloadsActive": live.len(), "dlProgress": dl_progress,
             "searchEngine": self.st["searchEngine"], "engineName": engine.1, "newTabPage": self.st["newTabPage"], "sleepAfter": self.st["sleepAfter"],
             "engines": ENGINES.iter().map(|e| json!({ "id": e.0, "name": e.1 })).collect::<Vec<_>>(),
             "bookmarksVersion": format!("{}|{pid}", self.bookmarks_version), "extensions": [],
@@ -993,6 +998,27 @@ impl App {
         if self.bm_dirty.is_some_and(|d| t - d > 1000.0) {
             self.bm_dirty = None;
             let _ = store::write_atomic(&self.data.join("bookmarks.json"), js_str(&self.bookmarks).as_bytes());
+        }
+        // running downloads: bytes so far from WebKit's NSProgress (wry reports none)
+        #[cfg(target_os = "macos")]
+        {
+            let mut changed = false;
+            for d in self.downloads.iter_mut().filter(|d| d["state"] == "progressing") {
+                if let Some((got, total)) = d["url"].as_str().and_then(crate::dl::progress) {
+                    // NSProgress byte count lags far behind; the file on disk is the real count
+                    let on_disk = d["path"].as_str().and_then(|p| std::fs::metadata(p).ok()).map_or(0, |m| m.len() as i64);
+                    let got = got.max(on_disk);
+                    if d["received"] != got {
+                        d["received"] = json!(got.max(0));
+                        d["total"] = json!(total.max(0));
+                        changed = true;
+                    }
+                }
+            }
+            if changed {
+                self.dl_dirty.get_or_insert(now());
+                self.mark();
+            }
         }
         if self.dl_dirty.is_some_and(|d| t - d > 300.0) {
             self.dl_dirty = None;
@@ -1169,6 +1195,8 @@ impl App {
                 self.dl_dirty.get_or_insert(now());
             }
             PageEv::DownloadDone(url, ok) => {
+                #[cfg(target_os = "macos")]
+                crate::dl::finish(&url);
                 if let Some(d) = self.downloads.iter_mut().rev().find(|d| d["url"] == url && d["state"] == "progressing") {
                     d["state"] = json!(if ok { "completed" } else { "interrupted" });
                     if ok {
@@ -1176,8 +1204,11 @@ impl App {
                         d["received"] = json!(size);
                         d["total"] = json!(size);
                     }
+                    let done = json!({ "id": d["id"], "filename": d["filename"], "ok": ok });
+                    self.emit("download-done", done); // popup like Chrome's download bubble
                 }
                 self.dl_dirty.get_or_insert(now());
+                self.mark();
             }
             PageEv::External(url) => self.open_external(i, url),
             PageEv::Crashed => {
@@ -1760,6 +1791,32 @@ impl App {
                 }
             }
             "dlOpenFolder" => { let _ = std::process::Command::new("open").arg(self.download_dir()).spawn(); }
+            "dlCancel" | "dlPause" | "dlResume" => {
+                let Some(d) = self.downloads.iter_mut().find(|d| d["id"] == s) else { return };
+                let (url, state) = (d["url"].as_str().unwrap_or("").to_string(), d["state"].as_str().unwrap_or("").to_string());
+                let next = match (ty, state.as_str()) {
+                    ("dlCancel", "progressing" | "paused") => "cancelled",
+                    ("dlPause", "progressing") => "paused",
+                    ("dlResume", "paused") => "progressing",
+                    _ => return,
+                };
+                d["state"] = json!(next);
+                #[cfg(target_os = "macos")]
+                match ty {
+                    "dlCancel" => {
+                        crate::dl::cancel(&url);
+                        crate::dl::forget(&url);
+                        if let Some(p) = d["path"].as_str() { let _ = std::fs::remove_file(p); } // half a file is useless, as in Chrome
+                    }
+                    "dlPause" => crate::dl::pause(&url),
+                    _ => if !crate::dl::resume(&url) {
+                        d["state"] = json!("interrupted");
+                        self.toast("This download can't be resumed (the server doesn't allow it). Download it again.");
+                    },
+                }
+                self.dl_dirty.get_or_insert(now());
+                self.mark();
+            }
             "dlRemove" => { self.downloads.retain(|d| d["id"] != s); self.dl_dirty.get_or_insert(now()); }
             "dlClear" => { self.downloads.retain(|d| d["state"] == "progressing"); self.dl_dirty.get_or_insert(now()); }
             "dlChooseDir" => {
